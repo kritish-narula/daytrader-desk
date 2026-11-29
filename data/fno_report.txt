@@ -1,4 +1,4 @@
-DayTrader Desk · F&O research · 2026-11-27T14:22:39.467Z
+DayTrader Desk · F&O research · 2026-11-29T15:46:22.635Z
 All option premiums are SIMULATED (Black-Scholes, IV = India VIX × per-index factor + put skew). Results rank rules; they are not live results.
 STT/costs: {"optSttSell":0.0015,"slipOpt":0.01} (STT 0.15% on premium from 2026-04-01) · lots {"NIFTY":65,"BANKNIFTY":30,"FINNIFTY":60,"MIDCPNIFTY":120,"SENSEX":20}
 
@@ -423,9 +423,9 @@ C. OUT-OF-SAMPLE GATE
   stopAtr   1.5 → 2                  trainΔt  +0.45  train R  -0.00  test R  -0.05 (n=5856)  keep default
 
 D. RESULT (after costs)
-  default TRAIN              n=8971  hit  44%  avgR  -0.00  exp   -0.1%/trade  PF  0.93  maxDD 178.7R  worst -3.77R  t=-0.28
+  default TRAIN              n=8971  hit  44%  avgR  -0.00  exp   -0.1%/trade  PF  0.93  maxDD 178.7R  worst -3.77R  t=-0.29
   default TEST               n=6202  hit  42%  avgR  -0.07  exp   -0.3%/trade  PF  0.87  maxDD 456.6R  worst -3.09R  t=-5.17
-  ADOPTED TRAIN              n=8971  hit  44%  avgR  -0.00  exp   -0.1%/trade  PF  0.93  maxDD 178.7R  worst -3.77R  t=-0.28
+  ADOPTED TRAIN              n=8971  hit  44%  avgR  -0.00  exp   -0.1%/trade  PF  0.93  maxDD 178.7R  worst -3.77R  t=-0.29
   ADOPTED TEST               n=6202  hit  42%  avgR  -0.07  exp   -0.3%/trade  PF  0.87  maxDD 456.6R  worst -3.09R  t=-5.17
   ADOPTED test avgR 95% CI [-0.10, -0.05] · adopted: {"fam":"swing","thr":70,"sides":"both","stopAtr":1.5,"tgtAtr":2.25,"hold":10}
   side long   (adopted signal/exit)  TRAIN n=6191 hit  46% avgR  +0.05 exp  +0.20%   TEST n=3563 hit  43% avgR  -0.06 exp  -0.16%
@@ -439,4 +439,4 @@ SUMMARY (what changes in the app)
   SENSEX     2 parameter(s) tuned: mix, hold · TEST avgR +0.05 (default -0.18), exp +2.6%/trade, hit 43%, n=91 · calls ON
   STOCKS     defaults kept · swing both thr 70; TEST avgR -0.07 (default -0.07), n=6202 · OFF: no OOS edge
 
-Runtime 0.3 min.
+Runtime 0.2 min.
