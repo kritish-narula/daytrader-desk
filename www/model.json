@@ -1,6 +1,6 @@
 {
- "v": 37,
- "date": "2026-11-28",
+ "v": 38,
+ "date": "2026-11-29",
  "labels": {
   "swing: EMA # above EMA #": "EMA 9 above EMA 21",
   "swing: RSI # in bullish zone": "RSI 61 in bullish zone",
@@ -92,7 +92,7 @@
     "hi": 80,
     "n": 4354,
     "p": 0.288,
-    "ret": 0.69,
+    "ret": 0.71,
     "up": 0.551
    },
    {
@@ -100,7 +100,7 @@
     "hi": 101,
     "n": 1779,
     "p": 0.265,
-    "ret": 0.44,
+    "ret": 0.47,
     "up": 0.533
    }
   ],
@@ -126,8 +126,8 @@
     "hi": 50,
     "n": 2601,
     "p": 0.355,
-    "ret": 2.36,
-    "up": 0.572
+    "ret": 2.41,
+    "up": 0.573
    },
    {
     "lo": 50,
@@ -200,7 +200,7 @@
     "hi": 58,
     "n": 3732,
     "p": 0.483,
-    "ret": 8.99,
+    "ret": 9.01,
     "up": 0.629
    },
    {
@@ -391,23 +391,23 @@
  },
  "metrics": {
   "swing": {
-   "train": -0.0199,
-   "trainNew": -0.0171,
+   "train": -0.0196,
+   "trainNew": -0.0168,
    "test": -0.0143,
    "testNew": -0.0124,
    "adopted": false,
    "n": 18157
   },
   "short": {
-   "train": -0.0324,
-   "trainNew": -0.0258,
+   "train": -0.0327,
+   "trainNew": -0.026,
    "test": 0.0377,
    "testNew": 0.0371,
    "adopted": false,
    "n": 17760
   },
   "medium": {
-   "train": 0.0282,
+   "train": 0.0281,
    "trainNew": 0.0316,
    "test": 0.0646,
    "testNew": 0.0582,
@@ -416,37 +416,6 @@
   }
  },
  "history": [
-  {
-   "v": 6,
-   "date": "2026-11-24",
-   "samples": 51917,
-   "metrics": {
-    "swing": {
-     "train": -0.0187,
-     "trainNew": -0.0156,
-     "test": -0.0133,
-     "testNew": -0.0114,
-     "adopted": false,
-     "n": 18160
-    },
-    "short": {
-     "train": -0.0448,
-     "trainNew": -0.0382,
-     "test": 0.0331,
-     "testNew": 0.035,
-     "adopted": false,
-     "n": 17760
-    },
-    "medium": {
-     "train": 0.0271,
-     "trainNew": 0.0306,
-     "test": 0.062,
-     "testNew": 0.0556,
-     "adopted": false,
-     "n": 15997
-    }
-   }
-  },
   {
    "v": 7,
    "date": "2026-11-24",
@@ -1214,6 +1183,37 @@
     },
     "medium": {
      "train": 0.0282,
+     "trainNew": 0.0316,
+     "test": 0.0646,
+     "testNew": 0.0582,
+     "adopted": false,
+     "n": 15920
+    }
+   }
+  },
+  {
+   "v": 38,
+   "date": "2026-11-29",
+   "samples": 51837,
+   "metrics": {
+    "swing": {
+     "train": -0.0196,
+     "trainNew": -0.0168,
+     "test": -0.0143,
+     "testNew": -0.0124,
+     "adopted": false,
+     "n": 18157
+    },
+    "short": {
+     "train": -0.0327,
+     "trainNew": -0.026,
+     "test": 0.0377,
+     "testNew": 0.0371,
+     "adopted": false,
+     "n": 17760
+    },
+    "medium": {
+     "train": 0.0281,
      "trainNew": 0.0316,
      "test": 0.0646,
      "testNew": 0.0582,
