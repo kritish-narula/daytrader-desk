@@ -177,6 +177,17 @@ t('research.js end-to-end on stub data: STABILITY section, parity at bar n and n
   assert(cs && cs.intraday.off && cs.intraday.measured === false, 'intraday never measured');
   for (const hz of ['swing', 'short', 'medium', 'long']) assert(cs[hz] && (cs[hz].off ? typeof cs[hz].why === 'string' : cs[hz].rule && ok(cs[hz].rule.score) && ok(cs[hz].test.hit) && ok(cs[hz].test.baseHit) && cs[hz].folds.F1 && cs[hz].folds.F2), 'conviction ' + hz);
   const D = bars(400, 5), a = E.analyze(D); assert(Number.isInteger(a.horizons.swing.score) && Number.isInteger(a.horizons.short.score));
+  // multi-algorithm ensemble (tools/ensemble.js): ALGORITHMS section, engine parity, per-horizon ens section + league table written and accepted
+  assert(/^==================== ALGORITHMS/m.test(rep) && /GATE swing: (PASS|FAIL)/.test(rep), 'ALGORITHMS section');
+  assert((rep.match(/engine parity \(E\.algoEval \/ E\.agreeOf \/ E\.ensOf[^\n]*: \d+ rows, all match/g) || []).length === 4, 'ensemble parity on all four horizons');
+  assert(/^swing +ensemble /m.test(rep), 'ensemble DECISION line');
+  for (const hz of ['swing', 'short', 'medium', 'long']) {
+    assert(E.MODEL.ens[hz] && typeof E.MODEL.ens[hz].adopted === 'boolean', 'ens.' + hz); const lg = m.research.algos[hz];
+    assert(lg && lg.perAlgo.A && lg.perAlgo.D && ok(lg.perAlgo.D.IC) && ok(lg.perAlgo.D.stab) && typeof lg.adopted === 'boolean' && typeof lg.why === 'string', 'league ' + hz);
+    const al = a.horizons[hz].algos; assert(al && Object.values(al).every(Number.isInteger) && 'C' in al && 'B' in al, 'algos ' + hz + ' ' + JSON.stringify(al));
+    assert(a.horizons[hz].agree.of === Object.keys(al).length);
+  }
+  for (const hz of ['swing', 'short', 'medium', 'long']) assert.strictEqual(!!m.ens[hz].lin, !(m.lin || {})[hz], hz + ': ens.lin (algorithm B) only where the app has no lin');
   E.setModel({ v: 1, w: {}, calib: {} }); fs.rmSync(dir, { recursive: true, force: true });
 });
 console.log(`\n${pass} checks passed`);

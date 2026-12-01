@@ -1,6 +1,7 @@
 name: Stock research (feature lab + walk-forward model)
 # Saturdays 01:40 UTC (07:10 IST): Nifty 500 × 5 years of Yahoo daily bars → feature rank-ICs, walk-forward ridge models per horizon
-# and for Tomorrow (BTST), gated against the CURRENT app score out of sample in both time folds. Writes the passing sections into
+# and for Tomorrow (BTST), gated against the CURRENT app score out of sample in both time folds; then the multi-algorithm ensemble
+# (tools/ensemble.js: rule, ridge, boosted trees, momentum, pullback, trend template, low-vol trend, accumulation → model.json `ens`). Writes the passing sections into
 # www/model.json (lin / thresholds / btst; every other key kept) and the full report to data/research_report.txt.
 # The app picks the new model up from raw.githubusercontent (www/learn.js, newer `v`) — no APK rebuild needed. No broker credentials.
 on:
@@ -31,8 +32,8 @@ jobs:
         with: {node-version: 20}
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
-      - name: Unit checks (ridge solver, model plumbing)
-        run: node tools/research.test.js
+      - name: Unit checks (ridge solver, model plumbing, multi-algorithm ensemble parity)
+        run: node tools/research.test.js && node tools/ensemble.test.js
       - name: NSE lists (equity list, F&O, Nifty 500 size buckets + industries)
         run: python3 tools/nse_symbols.py || true
       - name: Refresh factor weights first (champion/challenger), so research measures what the app will run

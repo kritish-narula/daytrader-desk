@@ -782,7 +782,7 @@ async function watchTick() {
 // ---------- detail ----------
 function openDetail(sym, hz, ctx) { S.detail = { sym, mkt: S.mkt, ctx: ctx || null }; S.hz = hz || 'overall'; go('detail'); }
 function rowFromA(A) { // same shape as a scan row, so the list shows the same rating
-  const slim = h => h && !h.na ? Object.assign({ score: h.score, action: h.action, dir: h.dir, bt: h.bt }, h.rule != null ? { rule: h.rule } : {}) : h, H = A.horizons;
+  const slim = h => h && !h.na ? Object.assign({ score: h.score, action: h.action, dir: h.dir, bt: h.bt }, h.rule != null ? { rule: h.rule } : {}, Engine.packAlgos ? Engine.packAlgos(h) : {}) : h, H = A.horizons;
   return { mv: Engine.MODEL.v || 0, barT: A.barT, live: A.live, candles: (A.candles || []).slice(0, 3).map(Engine.candleSlim), e20: A.stats.e20, e50: A.stats.e50, e200: A.stats.e200, atr: A.stats.atr, price: A.price, chg: A.chg, overall: A.overall, act: A.overallAction, swing: slim(H.swing), short: slim(H.short), intraday: slim(H.intraday), medium: slim(H.medium), long: slim(H.long),
     horizons: { swing: slim(H.swing), short: slim(H.short), medium: slim(H.medium), long: slim(H.long) }, turnover: A.stats.turnover, ret63: A.stats.ret63, risk: A.risk || null, patterns: A.patterns.map(p => ({ n: p.n, b: p.b })), setups: A.setups.map(s => ({ n: s.n, k: s.k, b: s.b, q: s.q })), chartPats: (A.chartPats || []).map(p => ({ n: p.n, b: p.b, q: p.q, status: p.status, target: p.target })), cross: A.cross, volx: A.stats.volx, rsi: A.stats.rsi };
 }
