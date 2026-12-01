@@ -1,6 +1,6 @@
 {
  "version": 2,
- "generatedAt": "2026-12-01T16:57:02.659Z",
+ "generatedAt": "2026-12-01T16:58:32.070Z",
  "method": "walk-forward: search on first 60% (≈ years 1-3), adopt only what also beats today's default on the last 40% (≈ years 4-5), after costs; premiums simulated (Black-Scholes on India VIX)",
  "index": {
   "NIFTY": {
@@ -41,8 +41,8 @@
    }
   },
   "BANKNIFTY": {
-   "enabled": true,
-   "why": null,
+   "enabled": false,
+   "why": "Measured on 5y of data (simulated premiums, 76 out-of-sample trades): average -0.02R per trade after costs for the best rule set and -0.18R for today's rules: no edge.",
    "sim": {
     "ivMult": 1.15,
     "lot": 30
@@ -1629,18 +1629,18 @@
      "exit": {
       "hold": 2
      },
-     "why": "Not adopted: full TEST margin ≥ 0.05R (+0.03 vs -0.02R); positive under every IV/slippage stress row (+0.06 / +0.01 / -0.02 / -0.01 / -0.05)",
+     "why": "Not adopted: beats the current rule in fold B (-0.00 vs +0.00R); full TEST margin ≥ 0.05R (+0.03 vs +0.00R); positive under every IV/slippage stress row (+0.06 / +0.01 / -0.02 / -0.01 / -0.05)",
      "checks": [
       {
-       "t": "beats the current rule in fold A (+0.06 vs -0.03R)",
+       "t": "beats the current rule in fold A (+0.06 vs +0.00R)",
        "ok": true
       },
       {
-       "t": "beats the current rule in fold B (-0.00 vs -0.02R)",
-       "ok": true
+       "t": "beats the current rule in fold B (-0.00 vs +0.00R)",
+       "ok": false
       },
       {
-       "t": "full TEST margin ≥ 0.05R (+0.03 vs -0.02R)",
+       "t": "full TEST margin ≥ 0.05R (+0.03 vs +0.00R)",
        "ok": false
       },
       {
@@ -1715,8 +1715,8 @@
         -0.08312942580951593,
         0.14164421672053543
        ],
-       "defaultAvgR": -0.02187099726898038,
-       "defaultN": 76
+       "defaultAvgR": 0,
+       "defaultN": 0
       },
       "from": "2021-10-20",
       "trainTo": "2024-11-08",
@@ -1733,39 +1733,39 @@
        125
       ],
       "cur": [
-       -0.025074649728189086,
-       -0.01898771005569256
+       0,
+       0
       ],
       "curN": [
-       36,
-       40
+       0,
+       0
       ]
      },
      "stress": [
       {
        "nm": "IV ×0.90",
        "ens": 0.0570491869490388,
-       "cur": 0.004724535510878533
+       "cur": null
       },
       {
        "nm": "IV ×1.10",
        "ens": 0.010571365607216356,
-       "cur": -0.040513325957489174
+       "cur": null
       },
       {
        "nm": "IV ×1.25",
        "ens": -0.017289880192248138,
-       "cur": -0.06354147046147766
+       "cur": null
       },
       {
        "nm": "slippage ×2",
        "ens": -0.011547833526616164,
-       "cur": -0.06047010611185646
+       "cur": null
       },
       {
        "nm": "slippage ×3",
        "ens": -0.05159892006180252,
-       "cur": -0.10062861227401976
+       "cur": null
       }
      ]
     }

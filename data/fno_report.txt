@@ -1,4 +1,4 @@
-DayTrader Desk · F&O research · 2026-12-01T16:57:02.659Z
+DayTrader Desk · F&O research · 2026-12-01T16:58:32.070Z
 All option premiums are SIMULATED (Black-Scholes, IV = India VIX × per-index factor + put skew). Results rank rules; they are not live results.
 STT/costs: {"optSttSell":0.0015,"slipOpt":0.01} (STT 0.15% on premium from 2026-04-01) · lots {"NIFTY":65,"BANKNIFTY":30,"FINNIFTY":60,"MIDCPNIFTY":120,"SENSEX":20}
 External series for the strategy vote: India VIX ok · BANKNIFTY ok · S&P 500 ok · USDINR ok · Brent ok (a missing series → that strategy abstains)
@@ -336,10 +336,10 @@ G. ENSEMBLE VOTE (members = strategies with a positive TRAIN edge, n ≥ 20: gap
     target (engine T1/T2 · premium multiple · ATR · none)engine T1 half / T2 → 1.5×ATR underlying test R  -0.00 n=260  keep (no OOS gain)
   TRAIN vote                n=418 hit  45% avgR  +0.04
   TEST vote                 n=260 hit  40% avgR  +0.03  CI [-0.08, +0.14]  · fold A n=135 hit  43% avgR  +0.06 · fold B n=125 hit  38% avgR  -0.00
-  TEST current rule         n= 76 hit  30% avgR  -0.02  · fold A -0.03 · fold B -0.02
-    ✓ beats the current rule in fold A (+0.06 vs -0.03R)
-    ✓ beats the current rule in fold B (-0.00 vs -0.02R)
-    ✗ full TEST margin ≥ 0.05R (+0.03 vs -0.02R)
+  TEST current rule         calls OFF (0 trades)
+    ✓ beats the current rule in fold A (+0.06 vs +0.00R)
+    ✗ beats the current rule in fold B (-0.00 vs +0.00R)
+    ✗ full TEST margin ≥ 0.05R (+0.03 vs +0.00R)
     ✓ TEST n 260 ≥ 20 and ≥ 60% of default (60)
     ✗ positive under every IV/slippage stress row (+0.06 / +0.01 / -0.02 / -0.01 / -0.05)
   → ensemble NOT adopted: the app keeps the current rule (vote shown on the card as information)
@@ -593,7 +593,7 @@ E. FAMILY VOTE (members with a positive TRAIN edge: swing@65, short@60, medium@6
 SUMMARY (what changes in the app)
 ======================================================================================================================
   NIFTY      2 parameter(s) tuned: gapAgainst, sl · TEST avgR +0.40 (default +0.16), exp +13.9%/trade, hit 38%, n=37 · calls ON
-  BANKNIFTY  2 parameter(s) tuned: mix, hold · TEST avgR -0.02 (default -0.18), exp -1.1%/trade, hit 30%, n=76 · calls ON · fragile: edge disappears under IV×/slippage stress
+  BANKNIFTY  2 parameter(s) tuned: mix, hold · TEST avgR -0.02 (default -0.18), exp -1.1%/trade, hit 30%, n=76 · CALLS OFF: Measured on 5y of data (simulated premiums, 76 out-of-sample trades): average -0.02R per trade after costs for the best rule set and -0.18R for today's rules: no edge. · fragile: edge disappears under IV×/slippage stress
   SENSEX     2 parameter(s) tuned: mix, hold · TEST avgR +0.05 (default -0.18), exp +2.6%/trade, hit 43%, n=91 · calls ON
   NIFTY vote 2 of 10 strategies with a TRAIN edge (engine, gap), k=1 · not adopted · TEST +0.29R n=119 · best single OOS: engine +0.40R, macro +0.22R
   BANKNIFTY vote 2 of 10 strategies with a TRAIN edge (gap, macro), k=1 · not adopted · TEST +0.03R n=260 · best single OOS: donch +0.19R, macro +0.06R
@@ -601,4 +601,4 @@ SUMMARY (what changes in the app)
   STOCKS vote 6 families · not adopted · TEST -0.04R n=3560
   STOCKS     tuned: stopAtr · swing both thr 70; TEST avgR -0.03 (default -0.07), n=5662 · OFF: no OOS edge
 
-Runtime 0.3 min.
+Runtime 0.2 min.
