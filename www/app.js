@@ -532,12 +532,14 @@ async function indexOption(sym, mkt = 'IN') {
     blockWhy = OC.filterSignal(side, TP, { price: D.c[bi], e20: I.e20[bi], e50: I.e50[bi], e200: I.e200[bi], adx: I.adx[bi], vix: vixI ? vixI.now : NaN, vixPct: vixI ? vixI.pct : NaN, gapPct: open && D.o[n - 1] > 0 && D.c[n - 2] > 0 ? (D.o[n - 1] / D.c[n - 2] - 1) * 100 : null, dow, ret1: bi > 0 ? Math.log(D.c[bi] / D.c[bi - 1]) : 0, sig20: sg });
     if (blockWhy) side = null;
   }
+  const ens = !US && window.OC && OC.ensApply ? await OC.ensApply(sym, TP, { D: d.D, I: A.I, open, side }).catch(() => null) : null; // k-of-N strategy vote (tools/fno_research.js); decides the side only where the research adopted it
+  if (ens && ens.adopted) { side = ens.side; blockWhy = side ? null : ens.why; }
   const step = Engine.strikeStep(sym, A.price), atm = Math.round(A.price / step) * step;
   const H = A.horizons, dirN = side === 'CE' ? 1 : -1, src = open && H.intraday.levels && H.intraday.dir === dirN ? H.intraday : H.swing;
   const L = side && src.levels && src.dir === dirN ? src.levels : null;
   // three strikes: safer (1 ITM), balanced (ATM), aggressive (1 OTM)
   const strikes = side ? [['ITM', 'Safer', atm - dirN * step, 0.62], ['ATM', 'Balanced', atm, 0.5], ['OTM', 'Aggressive', atm + dirN * step, 0.4]] : [];
-  const o = { sym, mkt, A, ce, pe, side, atm, step, L, late, open, thr, blockWhy, tp: TP, atr: A.I && A.I.atr ? A.I.atr[A.I.n - 1] : null, vixPct: vixI ? vixI.pct : null, tuned: TP ? OC.tuneInfo(TP) : null, why: (open ? H.intraday : H.swing).why, hzUsed: src.label, hzKey: src === H.intraday ? 'intraday' : 'swing', hzLabel: src.label, strikes, dataSrc: srcLbl, prev: live && !live.err ? live.prev : null, idxKey: live && !live.err ? live.key.k : null, liveErr: live && live.err };
+  const o = { sym, mkt, A, ce, pe, side, atm, step, L, late, open, thr, blockWhy, ens, tp: TP, atr: A.I && A.I.atr ? A.I.atr[A.I.n - 1] : null, vixPct: vixI ? vixI.pct : null, tuned: TP ? OC.tuneInfo(TP) : null, why: (open ? H.intraday : H.swing).why, hzUsed: src.label, hzKey: src === H.intraday ? 'intraday' : 'swing', hzLabel: src.label, strikes, dataSrc: srcLbl, prev: live && !live.err ? live.prev : null, idxKey: live && !live.err ? live.key.k : null, liveErr: live && live.err };
   if (!US && window.OC) { // India: professional call from the real option chain (optchain.js); old guessed-delta premiums removed
     try { const r = await OC.callFor(o); o.call = r.call; o.ch = r.ch; } catch (e) { o.callErr = e.message; }
   } else if (useMS && side) { // exact contracts + live premiums from mStock

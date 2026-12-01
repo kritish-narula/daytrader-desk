@@ -8,7 +8,7 @@
    1-Apr-2026, slippage): it ranks rules, it is NOT live P&L. Writes data/fno_params.json (the app reads it) and data/fno_report.txt. */
 'use strict';
 const fs = require('fs'), path = require('path');
-const E = require('../www/engine.js'), P = require('../www/paper.js'), S = require('./fno_sim.js');
+const E = require('../www/engine.js'), P = require('../www/paper.js'), S = require('./fno_sim.js'), OC = require('../www/optchain.js');
 const { TRAIN: U1, TEST: U2 } = require('./universe.js');
 
 const args = process.argv.slice(2), arg = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
@@ -75,7 +75,7 @@ function prepIndex(und, D, vixD) {
   // holidays = weekdays without a bar inside the data window (feeds the expiry calendar)
   const have = new Set(D.day), extra = new Set(); for (let d = D.day[0]; d <= D.day[n - 1]; d = P.addDays(d, 1)) if (![0, 6].includes(P.dow(d)) && !have.has(d)) extra.add(d);
   const lvc = new Map();
-  const M = { und, D, atr: I.atr, lot: P.IDX_LOT[und] || 50, extra, T, vixSrc, vixAt: (j, mom) => mom === 'open' ? vix[Math.max(0, j - 1)] : mom === 'close' ? vix[j] : (vix[Math.max(0, j - 1)] + vix[j]) / 2,
+  const M = { und, D, I, atr: I.atr, lot: P.IDX_LOT[und] || 50, extra, T, vixSrc, vixAt: (j, mom) => mom === 'open' ? vix[Math.max(0, j - 1)] : mom === 'close' ? vix[j] : (vix[Math.max(0, j - 1)] + vix[j]) / 2,
     lv: (i, dir) => { const k = i * 2 + (dir > 0 ? 1 : 0); let v = lvc.get(k); if (!v) { v = E._levels(I, i, 'swing', dir, 0.05, D.c[i]); lvc.set(k, v); } return v; } };
   const trainN = Math.floor((n - 1 - evalStart) * 0.6); M.a = evalStart; M.split = evalStart + trainN; M.b = n - 2; M.splitDay = D.day[M.split];
   return M;
@@ -91,7 +91,8 @@ function makeEval(M, sim) {
   return {
     run(cfg, a, b) {
       const ck = JSON.stringify([cfg.exit, cfg.strike]), out = [];
-      for (let i = a; i < b; i++) { const side = S.sideAt(T, cfg.sig, i); if (!side) continue; const t = tradeOf(i, side, cfg, ck); if (t) out.push(t); }
+      const src = cfg.sig.src ? M.sides[cfg.sig.src] : null; // src: a precomputed side array (one strategy / the ensemble vote) instead of the engine score
+      for (let i = a; i < b; i++) { const side = src ? src[i] : S.sideAt(T, cfg.sig, i); if (!side) continue; const t = tradeOf(i, side, cfg, ck); if (t) out.push(t); }
       return out;
     },
   };
@@ -113,10 +114,11 @@ const PARAMS = [
   { k: 'bigSkip', lbl: 'skip if last day already moved ≥ kσ with the trade', vals: [null, 1, 1.5, 2, 2.5], get: c => c.sig.bigSkip, set: (c, v) => { c.sig.bigSkip = v; } },
   { k: 'strike', lbl: 'strike (delta aim / ITM1-ATM-OTM1)', vals: [{ mode: 'delta', aim: 0.55 }, { mode: 'delta', aim: 0.3 }, { mode: 'delta', aim: 0.4 }, { mode: 'delta', aim: 0.45 }, { mode: 'delta', aim: 0.5 }, { mode: 'delta', aim: 0.6 }, { mode: 'delta', aim: 0.7 }, { mode: 'steps', n: 1 }, { mode: 'steps', n: 0 }, { mode: 'steps', n: -1 }], show: v => v.mode === 'delta' ? 'delta ' + v.aim : v.n === 1 ? 'ITM1' : v.n === 0 ? 'ATM' : 'OTM1', get: c => c.strike, set: (c, v) => { c.strike = v; } },
   { k: 'minDays', lbl: 'expiry: min trading days left', vals: [4, 1, 2, 3, 5], get: c => c.exit.minDays, set: (c, v) => { c.exit.minDays = v; } },
+  { k: 'expNext', lbl: 'expiry: first eligible / the one after (next weekly)', vals: [false, true], show: v => v ? 'next expiry' : 'first eligible', get: c => !!c.exit.expNext, set: (c, v) => { c.exit.expNext = v; } },
   { k: 'hold', lbl: 'holding period (sessions; 1 = same-day close)', vals: [3, 1, 2, 4, 5], get: c => c.exit.hold, set: (c, v) => { c.exit.hold = v; } },
   { k: 'sl', lbl: 'premium stop (% of premium)', vals: [0.5, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45], show: v => Math.round(v * 100) + '%', get: c => c.exit.sl, set: (c, v) => { c.exit.sl = v; } },
   { k: 'stopU', lbl: 'underlying stop (engine level / k·ATR / none)', vals: ['lvl', null, 0.75, 1, 1.5, 2], show: v => v === 'lvl' ? 'engine swing stop' : v == null ? 'none (premium stop only)' : v + '×ATR', get: c => c.exit.stopU, set: (c, v) => { c.exit.stopU = v; } },
-  { k: 'tgt', lbl: 'target (engine T1/T2 · premium multiple · ATR · none)', vals: [{ kind: 'lvl', v: 0 }, { kind: 'none', v: 0 }, { kind: 'prem', v: 0.3 }, { kind: 'prem', v: 0.5 }, { kind: 'prem', v: 0.75 }, { kind: 'prem', v: 1 }, { kind: 'und', v: 0.5 }, { kind: 'und', v: 0.75 }, { kind: 'und', v: 1 }, { kind: 'und', v: 1.5 }], show: v => v.kind === 'lvl' ? 'engine T1 half / T2' : v.kind === 'none' ? 'none (time exit)' : v.kind === 'prem' ? '+' + Math.round(v.v * 100) + '% premium' : v.v + '×ATR underlying', get: c => c.exit.tgt, set: (c, v) => { c.exit.tgt = v; } },
+  { k: 'tgt', lbl: 'target (engine T1/T2 · premium multiple · ATR · none)', vals: [{ kind: 'lvl', v: 0 }, { kind: 'none', v: 0 }, { kind: 'prem', v: 0.3 }, { kind: 'prem', v: 0.5 }, { kind: 'prem', v: 0.75 }, { kind: 'prem', v: 1 }, { kind: 'R', v: 1 }, { kind: 'R', v: 1.5 }, { kind: 'R', v: 2 }, { kind: 'und', v: 0.5 }, { kind: 'und', v: 0.75 }, { kind: 'und', v: 1 }, { kind: 'und', v: 1.5 }], show: v => v.kind === 'lvl' ? 'engine T1 half / T2' : v.kind === 'none' ? 'none (time exit)' : v.kind === 'prem' ? '+' + Math.round(v.v * 100) + '% premium' : v.kind === 'R' ? v.v + 'R (premium risked at the stop)' : v.v + '×ATR underlying', get: c => c.exit.tgt, set: (c, v) => { c.exit.tgt = v; } },
   { k: 'trail', lbl: 'trailing stop (activates at +x%, trails y% below peak)', vals: [null, { act: 0.3, off: 0.2 }, { act: 0.5, off: 0.25 }, { act: 0.5, off: 0.35 }, { act: 0.8, off: 0.3 }], show: v => v ? `at +${Math.round(v.act * 100)}% trail ${Math.round(v.off * 100)}%` : 'off', get: c => c.exit.trail, set: (c, v) => { c.exit.trail = v; } },
   { k: 'ivSpread', lbl: 'IV rich: debit spread when VIX percentile >', vals: [100, 90, 80, 70, 60], get: c => c.exit.ivSpread, set: (c, v) => { c.exit.ivSpread = v; } },
 ];
@@ -125,11 +127,11 @@ const showP = (p, v) => p.show ? p.show(v) : v == null ? 'off' : Array.isArray(v
 const MINN = 30, MARGIN_IDX = 0.05, MARGIN_STK = 0.03, NFLOOR = 0.6; // NFLOOR: an adopted set may not cut the OOS trade count below 60% of the default's (complexity / overfit guard) // a parameter must add ≥ this much net R/trade OUT-OF-SAMPLE to be adopted (noise guard)
 const objective = st => st.n < MINN ? -99 : st.t;
 
-function search(ev, M, passes, logLines) {
-  let cfg = S.clone(S.DEFAULT_CFG), best = objective(S.stats(ev.run(cfg, M.a, M.split))), evals = 0;
+function search(ev, M, passes, logLines, start = S.DEFAULT_CFG, params = PARAMS) {
+  let cfg = S.clone(start), best = objective(S.stats(ev.run(cfg, M.a, M.split))), evals = 0;
   for (let pass = 1; pass <= passes; pass++) {
     let changed = false;
-    for (const p of PARAMS) {
+    for (const p of params) {
       let bv = null, bo = best; const rows = [];
       for (const v of p.vals) { const c2 = S.clone(cfg); p.set(c2, S.clone(v)); const st = S.stats(ev.run(c2, M.a, M.split)); evals++; const o = objective(st); rows.push([showP(p, v), st.n, st.avgR, o]); if (o > bo + 0.05) { bo = o; bv = v; } } // +0.05 t hysteresis against noise
       if (bv != null && keyOf(p, cfg) !== JSON.stringify(bv)) { p.set(cfg, S.clone(bv)); best = bo; changed = true; }
@@ -141,8 +143,8 @@ function search(ev, M, passes, logLines) {
 }
 
 // forward selection: apply tuned parameters one by one (largest train contribution first) only if TEST expectancy improves vs the accepted set
-function select(ev, M, tuned) {
-  const def = S.DEFAULT_CFG, base = S.stats(ev.run(def, M.a, M.split)), diff = PARAMS.filter(p => keyOf(p, tuned) !== keyOf(p, def));
+function select(ev, M, tuned, def = S.DEFAULT_CFG, params = PARAMS) {
+  const base = S.stats(ev.run(def, M.a, M.split)), diff = params.filter(p => keyOf(p, tuned) !== keyOf(p, def));
   const contrib = diff.map(p => { const c = S.clone(tuned); p.set(c, S.clone(p.get(def))); return { p, drop: S.stats(ev.run(tuned, M.a, M.split)).t - S.stats(ev.run(c, M.a, M.split)).t }; }).sort((a, b) => b.drop - a.drop);
   let cur = S.clone(def), curT = S.stats(ev.run(cur, M.split, M.b)), curTr = base; const rows = [], order = [], defTest = curT;
   for (const { p, drop } of contrib) {
@@ -154,6 +156,18 @@ function select(ev, M, tuned) {
     if (acc) { cur = c2; curT = te; curTr = tr; order.push(p); }
   }
   return { cfg: cur, rows, order };
+}
+
+// complexity guard: with more than 2 adopted parameters also build the simplest version (first 2 by train contribution); prefer it when its TEST CI overlaps the full version's
+function simplify(ev, M, sel, base) {
+  let fin = sel.cfg, accKeys = sel.order.map(p => p.k), simpleNote = '';
+  if (sel.order.length > 2) {
+    const sc = S.clone(base); for (const p of sel.order.slice(0, 2)) p.set(sc, S.clone(p.get(sel.cfg)));
+    const fT = ev.run(sel.cfg, M.split, M.b), sT = ev.run(sc, M.split, M.b), fS = S.stats(fT), sS = S.stats(sT), fC = S.bootCI(fT.map(t => t.R)), sC = S.bootCI(sT.map(t => t.R)), overlap = sC[1] >= fC[0] && fC[1] >= sC[0] && sS.n >= NFLOOR * S.stats(ev.run(base, M.split, M.b)).n;
+    simpleNote = `  SIMPLER ALTERNATIVE (${sel.order.slice(0, 2).map(p => p.k).join(' + ')}): TEST n=${sS.n} avgR ${sg(sS.avgR, 2)} CI [${sg(sC[0], 2)}, ${sg(sC[1], 2)}]  vs full (${sel.order.length} params): n=${fS.n} avgR ${sg(fS.avgR, 2)} CI [${sg(fC[0], 2)}, ${sg(fC[1], 2)}]  → ${overlap ? 'CIs overlap: the SIMPLER version is used' : 'CIs do not overlap: the full version is kept'}`;
+    if (overlap) { fin = sc; accKeys = sel.order.slice(0, 2).map(p => p.k); }
+  }
+  return { fin, accKeys, simpleNote };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- diagnostics on the underlying (direction signal)
@@ -185,14 +199,15 @@ function dirDiag(M, L) {
 function line(name, st) { return `  ${pad(name, 26)} n=${lpad(st.n, 3)}  hit ${lpad(f1(st.hit, 0), 3)}%  avgR ${lpad(sg(st.avgR, 2), 6)}  exp ${lpad(sg(st.expPct, 1), 6)}%/trade  PF ${lpad(st.pf == null ? '–' : f1(st.pf, 2), 5)}  maxDD ${lpad(f1(st.mdd, 1), 5)}R  worst ${lpad(f1(st.worst, 2), 5)}R  t=${lpad(f1(st.t, 2), 5)}`; }
 function cfgDesc(cfg) {
   const s = cfg.sig, x = cfg.exit; return [`mix ${s.wI}/${s.wS}/${s.wH}`, `thr ${s.thr}`, `trend ${s.trend}`, `VIXpct≤${s.vixPctMax}`, `VIX ${s.vixMin}–${s.vixMax}`, `gapAgainst ${s.gapAgainst == null ? 'off' : s.gapAgainst}`, `gapWith ${s.gapWith == null ? 'off' : s.gapWith}`, `skipDow ${s.dowSkip.join(',') || 'none'}`, `bigSkip ${s.bigSkip == null ? 'off' : s.bigSkip + 'σ'}`,
-    `strike ${showP(PARAMS.find(p => p.k === 'strike'), cfg.strike)}`, `minDays ${x.minDays}`, `hold ${x.hold}`, `SL ${Math.round(x.sl * 100)}%`, `stopU ${showP(PARAMS.find(p => p.k === 'stopU'), x.stopU)}`, `target ${showP(PARAMS.find(p => p.k === 'tgt'), x.tgt)}`, `trail ${showP(PARAMS.find(p => p.k === 'trail'), x.trail)}`, `spread@VIXpct>${x.ivSpread}`].join(' · ');
+    `strike ${showP(PARAMS.find(p => p.k === 'strike'), cfg.strike)}`, `minDays ${x.minDays}${x.expNext ? ' (next expiry)' : ''}`, `hold ${x.hold}`, `SL ${Math.round(x.sl * 100)}%`, `stopU ${showP(PARAMS.find(p => p.k === 'stopU'), x.stopU)}`, `target ${showP(PARAMS.find(p => p.k === 'tgt'), x.tgt)}`, `trail ${showP(PARAMS.find(p => p.k === 'trail'), x.trail)}`, `spread@VIXpct>${x.ivSpread}`].join(' · ');
 }
+const tgtOut = x => x.tgt && x.tgt.kind === 'R' ? { kind: 'prem', v: Math.round(x.tgt.v * x.sl * 1000) / 1000 } : x.tgt; // R target = premium multiple v·SL (same exit; old app builds know 'prem')
 function indexParams(und, cfg, sel, ev, M, fin) {
   const def = S.DEFAULT_CFG, o = {}, acc = new Set(sel.rows.filter(r => r.acc).map(r => r.k));
   const put = (k, v) => { if (acc.has(k)) o[k] = v; };
   put('mix', { wI: cfg.sig.wI, wS: cfg.sig.wS, wH: cfg.sig.wH }); put('thr', cfg.sig.thr); put('trend', cfg.sig.trend); put('vixPctMax', cfg.sig.vixPctMax); put('vixMax', cfg.sig.vixMax); put('vixMin', cfg.sig.vixMin);
   put('gapAgainst', cfg.sig.gapAgainst); put('gapWith', cfg.sig.gapWith); put('dowSkip', cfg.sig.dowSkip); put('bigSkip', cfg.sig.bigSkip); put('strike', cfg.strike);
-  put('minDays', cfg.exit.minDays); put('hold', cfg.exit.hold); put('sl', cfg.exit.sl); put('stopU', cfg.exit.stopU); put('tgt', cfg.exit.tgt); put('trail', cfg.exit.trail); put('ivSpread', cfg.exit.ivSpread);
+  put('minDays', cfg.exit.minDays); put('expNext', cfg.exit.expNext); put('hold', cfg.exit.hold); put('sl', cfg.exit.sl); put('stopU', cfg.exit.stopU); put('tgt', tgtOut(cfg.exit)); put('trail', cfg.exit.trail); put('ivSpread', cfg.exit.ivSpread);
   return o;
 }
 // calls are switched off when the adopted rules lose clearly, or when default AND adopted are negative out-of-sample and negative in every IV/slippage stress row
@@ -209,13 +224,7 @@ function runIndex(und, M, L) {
   for (const r of sel.rows) L.push(`  ${pad(r.lbl, 52)}${pad(r.from + ' → ' + r.to, 44)}${lpad(sg(r.drop, 2), 8)}${lpad(sg(r.trainAvgR, 2), 8)}${lpad(sg(r.testAvgR, 2), 8)}${lpad(r.testN, 7)}  ${r.acc ? 'ADOPT' : 'keep default (' + r.why + ')'}`);
   if (!sel.rows.length) L.push('  search found nothing better than the defaults on TRAIN.');
   // complexity guard: with more than 2 adopted parameters also build the simplest version (first 2 by train contribution); prefer it when its TEST CI overlaps the full version's
-  let fin = sel.cfg, accKeys = sel.order.map(p => p.k), simpleNote = '';
-  if (sel.order.length > 2) {
-    const sc = S.clone(S.DEFAULT_CFG); for (const p of sel.order.slice(0, 2)) p.set(sc, S.clone(p.get(sel.cfg)));
-    const fT = ev.run(sel.cfg, M.split, M.b), sT = ev.run(sc, M.split, M.b), fS = S.stats(fT), sS = S.stats(sT), fC = S.bootCI(fT.map(t => t.R)), sC = S.bootCI(sT.map(t => t.R)), overlap = sC[1] >= fC[0] && fC[1] >= sC[0] && sS.n >= NFLOOR * S.stats(ev.run(S.DEFAULT_CFG, M.split, M.b)).n;
-    simpleNote = `  SIMPLER ALTERNATIVE (${sel.order.slice(0, 2).map(p => p.k).join(' + ')}): TEST n=${sS.n} avgR ${sg(sS.avgR, 2)} CI [${sg(sC[0], 2)}, ${sg(sC[1], 2)}]  vs full (${sel.order.length} params): n=${fS.n} avgR ${sg(fS.avgR, 2)} CI [${sg(fC[0], 2)}, ${sg(fC[1], 2)}]  → ${overlap ? 'CIs overlap: the SIMPLER version is used' : 'CIs do not overlap: the full version is kept'}`;
-    if (overlap) { fin = sc; accKeys = sel.order.slice(0, 2).map(p => p.k); }
-  }
+  let { fin, accKeys, simpleNote } = simplify(ev, M, sel, S.DEFAULT_CFG);
   const W = { def: split(ev, M, S.DEFAULT_CFG), tun: split(ev, M, res.cfg), fin: split(ev, M, fin) };
   if (simpleNote) L.push('', simpleNote);
   L.push('', 'D. RESULT (simulated option P&L, 1 lot, after costs + slippage; R = P&L / premium risked at the stop)');
@@ -239,7 +248,109 @@ function runIndex(und, M, L) {
   const params = indexParams(und, fin, { rows: accKeys.map(k => ({ k, acc: true })) }, ev, M);
   const allNeg = rob.every(r => r[2].avgR < 0), enabled = indexEnabled(sf, sd, allNeg, ci);
   const offWhy = enabled ? null : `Measured on 5y of data (simulated premiums, ${sf.n} out-of-sample trades): average ${sg(sf.avgR, 2)}R per trade after costs for the best rule set and ${sg(sd.avgR, 2)}R for today's rules${allNeg ? ', negative under every IV/slippage stress' : ''}: no edge.`;
-  return { params: Object.assign({ enabled, why: offWhy, sim: { ivMult: sim.ivm, lot: M.lot } }, params, { stats: { train: { n: trainSt.n, hit: trainSt.hit, avgR: trainSt.avgR, expPct: trainSt.expPct }, test: oos, from: M.D.day[M.a], trainTo: M.D.day[M.split - 1], to: M.D.day[M.b] } }), oos, sf, sd, nChanged: accKeys.length, enabled, robustOK: rob[0][2].avgR > 0 && rob[4][2].avgR > 0 };
+  return { fin, ev, sim, rob, ci, params: Object.assign({ enabled, why: offWhy, sim: { ivMult: sim.ivm, lot: M.lot } }, params, { stats: { train: { n: trainSt.n, hit: trainSt.hit, avgR: trainSt.avgR, expPct: trainSt.expPct }, test: oos, from: M.D.day[M.a], trainTo: M.D.day[M.split - 1], to: M.D.day[M.b] } }), oos, sf, sd, nChanged: accKeys.length, enabled, robustOK: rob[0][2].avgR > 0 && rob[4][2].avgR > 0 };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- multiple strategies + k-of-N vote (index options)
+// Every strategy is a side ('CE'|'PE'|null) at the close of bar i, computed by the SAME pure code the app runs (www/optchain.js OC.stratFeat /
+// stratVotes / ensSide), traded with the index's ADOPTED strike/expiry/exit rules, so strategies differ only in WHEN and WHICH WAY they trade.
+const EXIT_PARAMS = PARAMS.filter(p => ['strike', 'minDays', 'expNext', 'hold', 'sl', 'stopU', 'tgt', 'trail', 'ivSpread'].includes(p.k));
+const STRESS = [['IV ×0.90', 0.9, 1], ['IV ×1.10', 1.1, 1], ['IV ×1.25', 1.25, 1], ['slippage ×2', 1, 2], ['slippage ×3', 1, 3]];
+const ELIG_N = 20, VETOS = [100, 90, 80], DOW_T = 2.6; // DOW_T: 6 buckets tested → Bonferroni-style |t| ≥ 2.6 (≈ p 0.05/6), seasonality must be strong to count
+function stressRunner(M, ivm) {
+  const E2 = STRESS.map(([nm, f, sx]) => ({ nm, sx, ev: makeEval(M, { ivm: ivm * f }) }));
+  return (cfg, a, b) => E2.map(s => { const s0 = P.SLIP.OPT, m0 = P.SLIP.OPT_MIN; P.SLIP.OPT = s0 * s.sx; P.SLIP.OPT_MIN = m0 * s.sx; try { return { nm: s.nm, st: S.stats(s.ev.run(cfg, a, b)) }; } finally { P.SLIP.OPT = s0; P.SLIP.OPT_MIN = m0; } });
+}
+const srcCfg = (fin, src) => { const c = S.clone(fin); c.sig = { src }; return c; };
+function pearson(x, y) { const n = x.length, mx = S.mean(x), my = S.mean(y); let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; c += (y[i] - my) ** 2; } return b > 0 && c > 0 ? a / Math.sqrt(b * c) : null; }
+// strategy features for every evaluated bar (entry at the next open; external series aligned by date inside OC.stratFeat)
+function stratFeatures(und, M, fin, ext) {
+  const D = M.D, F = [];
+  for (let i = Math.max(60, M.a - 5); i < M.b; i++) {
+    const ed = D.day[i + 1], X = { entryOpen: D.o[i + 1], entryDay: ed, engine: S.sideAt(M.T, fin.sig, i), isExpDay: (P.expiries(und, ed, 1, M.extra)[0] === ed), vix: ext.vix, bank: ext.bank, base: ext.base[und], us: ext.us, fx: ext.fx, crude: ext.crude };
+    F[i] = OC.stratFeat(D, M.I, i, X);
+  }
+  return F;
+}
+// train-only choices for the two strategies that need one: gap continuation vs fade (+ size), weekday/expiry-day bias (|t| ≥ 2, n ≥ 30)
+function stratConfig(M, F, ev, fin, L) {
+  const D = M.D; let best = null;
+  for (const mode of ['cont', 'fade']) for (const thr of [0.15, 0.25, 0.4]) {
+    const arr = []; for (let i = M.a; i < M.b; i++) arr[i] = F[i] ? OC.stratVotes(F[i], { gap: { mode, thr } }).gap : null;
+    M.sides['tmp'] = arr; const st = S.stats(ev.run(srcCfg(fin, 'tmp'), M.a, M.split)), o = st.n >= ELIG_N ? st.t : -99;
+    if (!best || o > best.o) best = { o, gap: { mode, thr }, st };
+  }
+  const dow = {}, rows = [];
+  for (const key of ['d1', 'd2', 'd3', 'd4', 'd5', 'xd']) {
+    const r = []; for (let i = M.a; i < M.split; i++) { const f = F[i]; if (!f) continue; if (key === 'xd' ? f.isExpDay : (!f.isExpDay && 'd' + f.dow === key)) r.push((D.c[i + 1] / D.o[i + 1] - 1) * 1e4); }
+    const m = S.mean(r), se = S.sd(r) / Math.sqrt(r.length || 1), t = se > 0 ? m / se : 0, on = r.length >= 30 && Math.abs(t) >= DOW_T;
+    if (on) dow[key] = m > 0 ? 'CE' : 'PE';
+    rows.push(`${key === 'xd' ? 'expiry day' : ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'][+key[1]]} n=${r.length} ${sg(m, 1)}bp t=${sg(t, 1)}${on ? ' ← bias kept' : ''}`);
+  }
+  L.push(`  gap rule (TRAIN choice): ${best.gap.mode === 'fade' ? 'FADE' : 'FOLLOW'} opening gaps ≥ ${best.gap.thr}×ATR (train n=${best.st.n}, avgR ${sg(best.st.avgR, 2)})`);
+  L.push(`  weekday / expiry-day open→close on TRAIN (bias kept only if |t| ≥ ${DOW_T} and n ≥ 30): ${rows.join(' · ')}`);
+  delete M.sides.tmp;
+  return { gap: best.gap, dow };
+}
+const cellR = st => st.n ? `n=${lpad(st.n, 3)} hit ${lpad(f1(st.hit, 0), 3)}% avgR ${lpad(sg(st.avgR, 2), 6)}` : `n=  0 ${pad('', 22)}`;
+function runMulti(und, M, r, ext, L) {
+  const fin = r.fin, ev = r.ev, T = M.T, mid = M.split + Math.floor((M.b - M.split) / 2), stress = stressRunner(M, r.sim.ivm);
+  M.sides = {};
+  L.push('', `F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules · TRAIN ${M.D.day[M.a]} → ${M.D.day[M.split - 1]} · TEST fold A ${M.splitDay} → ${M.D.day[mid - 1]} · fold B ${M.D.day[mid]} → ${M.D.day[M.b]})`);
+  const F = stratFeatures(und, M, fin, ext), scfg = stratConfig(M, F, ev, fin, L);
+  const V = []; for (let i = M.a; i < M.b; i++) V[i] = F[i] ? OC.stratVotes(F[i], scfg) : {};
+  for (const s of OC.STRATS) { const a = []; for (let i = M.a; i < M.b; i++) a[i] = V[i][s] || null; M.sides['s:' + s] = a; }
+  // current rule = what the app does today (adopted engine rule; nothing when the index is switched off)
+  const cur = r.params.enabled ? fin : null, curSt = (a, b) => cur ? S.stats(ev.run(cur, a, b)) : S.stats([]);
+  const strats = {}; L.push(`  ${pad('strategy (% of days with a signal)', 40)}${pad('TRAIN', 34)}${pad('TEST', 34)}${pad('95% CI', 16)}fold A / B      IV×1.25  slip×2   eligible`);
+  for (const s of OC.STRATS) {
+    const c = srcCfg(fin, 's:' + s), tr = S.stats(ev.run(c, M.a, M.split)), teT = ev.run(c, M.split, M.b), te = S.stats(teT), ci = S.bootCI(teT.map(t => t.R)), fa = S.stats(ev.run(c, M.split, mid)), fb = S.stats(ev.run(c, mid, M.b)), sr = stress(c, M.split, M.b);
+    const elig = tr.n >= ELIG_N && tr.avgR > 0, cov = (() => { let k = 0, m = 0; for (let i = M.a; i < M.b; i++) { m++; if (M.sides['s:' + s][i]) k++; } return k / (m || 1) * 100; })();
+    strats[s] = { label: OC.STRAT_LBL[s], elig, signalPct: Math.round(cov * 10) / 10, train: { n: tr.n, hit: tr.hit, avgR: tr.avgR }, test: { n: te.n, hit: te.hit, avgR: te.avgR, expPct: te.expPct, ci95R: ci }, folds: [fa.avgR, fb.avgR], foldN: [fa.n, fb.n], stress: Object.fromEntries(sr.map(x => [x.nm, x.st.avgR])) };
+    L.push(`  ${pad(OC.STRAT_LBL[s].slice(0, 32) + ` (${f1(cov, 0)}%)`, 40)}${pad(cellR(tr), 34)}${pad(cellR(te), 34)}${pad(isFinite(ci[0]) ? `[${sg(ci[0], 2)}, ${sg(ci[1], 2)}]` : '–', 16)}${pad(`${sg(fa.avgR, 2)} / ${sg(fb.avgR, 2)}`, 16)}${pad(sg(sr[2].st.avgR, 2), 9)}${pad(sg(sr[3].st.avgR, 2), 9)}${elig ? 'YES' : 'no'}`);
+  }
+  // signal correlation (+1 CE / −1 PE / 0 none on every bar, TRAIN+TEST)
+  const names = OC.STRATS, vec = s => { const v = []; for (let i = M.a; i < M.b; i++) { const x = M.sides['s:' + s][i]; v.push(x === 'CE' ? 1 : x === 'PE' ? -1 : 0); } return v; }, vs = names.map(vec);
+  const corr = names.map((_, a) => names.map((__, b) => { const c = pearson(vs[a], vs[b]); return c == null ? null : Math.round(c * 100) / 100; }));
+  L.push('', '  signal correlation (+1 call / −1 put / 0 none per day):', `  ${pad('', 8)}${names.map(n => lpad(n.slice(0, 6), 7)).join('')}`);
+  names.forEach((n, a) => L.push(`  ${pad(n.slice(0, 6), 8)}${corr[a].map(c => lpad(c == null ? '·' : sg(c, 2), 7)).join('')}`));
+  // ---- ensemble: members = positive TRAIN edge; k and the VIX veto chosen on TRAIN
+  const members = names.filter(s => strats[s].elig), out = { strats, cfg: scfg, corr: { names, m: corr }, ens: { adopted: false, members, k: null, vixVeto: 100, exit: {}, why: null } };
+  L.push('', `G. ENSEMBLE VOTE (members = strategies with a positive TRAIN edge, n ≥ ${ELIG_N}: ${members.length ? members.join(', ') : 'none'}; trade when ≥ k members agree and they are the majority; k and VIX veto chosen on TRAIN)`);
+  if (!members.length) { out.ens.why = 'No strategy had a positive after-cost edge on TRAIN: nothing to vote with.'; L.push('  ' + out.ens.why); return out; }
+  const ensArr = (k, veto) => { const a = []; for (let i = M.a; i < M.b; i++) a[i] = F[i] ? OC.ensSide(V[i], { members, k, vixVeto: veto }, F[i]).side : null; return a; };
+  let pick = null; const kt = [];
+  for (const veto of VETOS) for (let k = 1; k <= members.length; k++) {
+    M.sides.ens = ensArr(k, veto); const st = S.stats(ev.run(srcCfg(fin, 'ens'), M.a, M.split)), o = objective(st); kt.push({ k, veto, n: st.n, avgR: st.avgR, t: st.t });
+    if (!pick || o > pick.o + 0.05) pick = { k, veto, o, st };
+  }
+  L.push('  TRAIN k / veto table: ' + kt.filter(x => x.n > 0).map(x => `k${x.k}${x.veto < 100 ? '/v' + x.veto : ''} n=${x.n} ${sg(x.avgR, 2)}R`).join(' · '));
+  if (pick.o <= -99) { out.ens.why = `Fewer than ${MINN} TRAIN trades for every k: the vote trades too rarely to measure.`; L.push('  ' + out.ens.why); return out; }
+  out.ens.k = pick.k; out.ens.vixVeto = pick.veto; M.sides.ens = ensArr(pick.k, pick.veto);
+  L.push(`  chosen on TRAIN: k = ${pick.k} of ${members.length}${pick.veto < 100 ? `, skip when VIX percentile > ${pick.veto}` : ''} (train n=${pick.st.n}, avgR ${sg(pick.st.avgR, 2)}, t=${f1(pick.st.t, 2)})`);
+  // ---- option selection for the vote: strike / expiry / exits searched on TRAIN, adopted only with an OOS gain (same gate + simplicity rule)
+  const base = srcCfg(fin, 'ens'), sl = [], res = search(ev, M, QUICK ? 1 : 2, sl, base, EXIT_PARAMS), sel = select(ev, M, res.cfg, base, EXIT_PARAMS), simp = simplify(ev, M, sel, base), ensF = simp.fin;
+  L.push('  option selection for the vote (TRAIN search → OOS gate):'); for (const x of sel.rows) L.push(`    ${pad(x.lbl, 52)}${pad(x.from + ' → ' + x.to, 40)} test R ${lpad(sg(x.testAvgR, 2), 6)} n=${lpad(x.testN, 3)}  ${x.acc ? 'ADOPT' : 'keep (' + x.why + ')'}`);
+  if (!sel.rows.length) L.push('    nothing beat the adopted exits on TRAIN.'); if (simp.simpleNote) L.push('  ' + simp.simpleNote.trim());
+  // ---- gate vs the current rule: both TEST folds, full-TEST margin, trade-count floors, every stress row positive
+  const eT = ev.run(ensF, M.split, M.b), e = S.stats(eT), eA = S.stats(ev.run(ensF, M.split, mid)), eB = S.stats(ev.run(ensF, mid, M.b)), eTr = S.stats(ev.run(ensF, M.a, M.split)), eci = S.bootCI(eT.map(t => t.R));
+  const c0 = curSt(M.split, M.b), cA = curSt(M.split, mid), cB = curSt(mid, M.b), defN = S.stats(ev.run(S.DEFAULT_CFG, M.split, M.b)).n, sE = stress(ensF, M.split, M.b), sC = cur ? stress(cur, M.split, M.b) : null;
+  const checks = [
+    [`beats the current rule in fold A (${sg(eA.avgR, 2)} vs ${sg(cA.avgR, 2)}R)`, eA.n >= 8 && eA.avgR > cA.avgR],
+    [`beats the current rule in fold B (${sg(eB.avgR, 2)} vs ${sg(cB.avgR, 2)}R)`, eB.n >= 8 && eB.avgR > cB.avgR],
+    [`full TEST margin ≥ ${MARGIN_IDX}R (${sg(e.avgR, 2)} vs ${sg(c0.avgR, 2)}R)`, e.avgR >= c0.avgR + MARGIN_IDX],
+    [`TEST n ${e.n} ≥ 20 and ≥ ${NFLOOR * 100}% of default (${defN})`, e.n >= 20 && e.n >= NFLOOR * defN],
+    [`positive under every IV/slippage stress row (${sE.map(x => sg(x.st.avgR, 2)).join(' / ')})`, sE.every(x => x.st.avgR > 0)],
+  ];
+  const adopted = checks.every(x => x[1]);
+  L.push(`  ${pad('TRAIN vote', 26)}${cellR(eTr)}`, `  ${pad('TEST vote', 26)}${cellR(e)}  CI [${sg(eci[0], 2)}, ${sg(eci[1], 2)}]  · fold A ${cellR(eA)} · fold B ${cellR(eB)}`, `  ${pad('TEST current rule', 26)}${cur ? cellR(c0) : 'calls OFF (0 trades)'}${cur ? `  · fold A ${sg(cA.avgR, 2)} · fold B ${sg(cB.avgR, 2)}` : ''}`);
+  for (const [t, ok] of checks) L.push(`    ${ok ? '✓' : '✗'} ${t}`);
+  L.push(`  → ${adopted ? 'ENSEMBLE ADOPTED: the app trades the vote for ' + und : 'ensemble NOT adopted: the app keeps the current rule (vote shown on the card as information)'}`);
+  const exit = {}; for (const p of EXIT_PARAMS) if (keyOf(p, ensF) !== keyOf(p, S.DEFAULT_CFG)) exit[p.k] = p.k === 'tgt' ? tgtOut(ensF.exit) : S.clone(p.get(ensF));
+  Object.assign(out.ens, { adopted, exit, why: adopted ? null : 'Not adopted: ' + checks.filter(x => !x[1]).map(x => x[0]).join('; '), checks: checks.map(x => ({ t: x[0], ok: x[1] })), kTable: kt,
+    stats: { train: { n: eTr.n, hit: eTr.hit, avgR: eTr.avgR, expPct: eTr.expPct }, test: { n: e.n, hit: e.hit, avgR: e.avgR, expPct: e.expPct, pf: e.pf, mdd: e.mdd, t: e.t, ci95R: eci, defaultAvgR: c0.avgR, defaultN: c0.n }, from: M.D.day[M.a], trainTo: M.D.day[M.split - 1], to: M.D.day[M.b] },
+    folds: { mid: M.D.day[mid], ens: [eA.avgR, eB.avgR], ensN: [eA.n, eB.n], cur: [cA.avgR, cB.avgR], curN: [cA.n, cB.n] }, stress: sE.map((x, k) => ({ nm: x.nm, ens: x.st.avgR, cur: sC ? sC[k].st.avgR : null })) });
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- stock futures
@@ -262,6 +373,7 @@ function stockSide(c, st, i, rank) {
   else if (f === 'mom63' || f === 'mom126') { const r = rank[f][i]; if (r == null) return 0; b = r >= c.thr / 100 ? 1 : r <= 1 - c.thr / 100 ? -1 : 0; }
   else if (f === 'brk55') { const D = st.D; if (!(st.vr[i] > 1.3)) return 0; b = D.c[i] > st.hh[i] ? 1 : D.c[i] < st.ll[i] ? -1 : 0; }
   else if (f === 'rsi') { const D = st.D, lo = 100 - c.thr; b = st.rsi[i] <= lo + 5 && D.c[i] > st.I.e200[i] ? 1 : st.rsi[i] >= c.thr - 5 && D.c[i] < st.I.e200[i] ? -1 : 0; }
+  else if (f === 'ens') { let u = 0, d = 0; for (const m of c.members) { const v = stockSide(m, st, i, rank); if (v > 0) u++; else if (v < 0) d++; } b = Math.max(u, d) >= c.k && u !== d ? (u > d ? 1 : -1) : 0; } // k-of-N family vote
   if (c.sides === 'long' && b < 0) return 0; if (c.sides === 'short' && b > 0) return 0; return b;
 }
 const stkMemo = new Map();
@@ -326,20 +438,39 @@ function runStocks(stocks, splitDay, L) {
   for (const sd of ['long', 'short']) { const c = Object.assign({}, fin, { sides: sd }), a = tr(c), b = te(c); L.push(`  side ${pad(sd, 6)} (adopted signal/exit)  TRAIN ${cellS(a)}   TEST ${cellS(b)}`); }
   const enabled = !(teF.n >= 60 && ci[1] < 0.05); // no meaningful edge after costs (upper end of the 95% CI below +0.05R) → stock calls off
   const why = enabled ? null : `Measured on 5y of data (${teF.n} out-of-sample trades, after futures costs): average ${sg(teF.avgR, 2)}R per trade, 95% CI [${sg(ci[0], 2)}, ${sg(ci[1], 2)}] → no meaningful edge; default ${sg(defTe.avgR, 2)}R.`;
-  return { enabled, why, signal: { fam: fin.fam, thr: fin.thr, sides: fin.sides }, exit: { stopAtr: fin.stopAtr, tgtAtr: fin.tgtAtr, hold: fin.hold }, adopted: Object.keys(STK_DEF).filter(k => fin[k] !== STK_DEF[k]), stats: { train: { n: trF.n, hit: trF.hit, avgR: trF.avgR, expPct: trF.expPct }, test: { n: teF.n, hit: teF.hit, avgR: teF.avgR, expPct: teF.expPct, pf: teF.pf, ci95R: ci, defaultAvgR: defTe.avgR, defaultN: defTe.n } }, famTable: famTable.map(r => ({ fam: r.fam, sides: r.sides, thr: r.thr, trainAvgR: r.trn.avgR, testAvgR: r.tst.avgR, testN: r.tst.n })) };
+  // ---- k-of-N vote across signal families (members = families with a positive TRAIN edge on both sides at their own best threshold; k on TRAIN)
+  const days = stocks.reduce((m, x) => x.n > m.n ? x : m, stocks[0]).D.day.filter(d => d >= splitDay), midDay = days[days.length >> 1] || '9999';
+  const mem = famTable.filter(r => r.sides === 'both' && r.trn.n >= 60 && r.trn.avgR > 0).map(r => ({ fam: r.fam, thr: r.thr, sides: 'both' })), ens = { members: mem.map(m => m.fam + '@' + m.thr), k: null, adopted: false, why: null };
+  L.push('', `E. FAMILY VOTE (members with a positive TRAIN edge: ${ens.members.join(', ') || 'none'}; exits = adopted; k chosen on TRAIN; TEST folds split at ${midDay})`);
+  if (mem.length >= 2) {
+    let pk = null; for (let k = 1; k <= mem.length; k++) { const c = Object.assign({}, fin, { fam: 'ens', members: mem, k, sides: 'both' }), a = tr(c), o = obj(a); L.push(`  k=${k}: TRAIN ${cellS(a)}`); if (!pk || o > pk.o + 0.05) pk = { k, o, c }; }
+    const tT = runC(pk.c, splitDay, '9999'), t = S.stats(tT), eci = S.bootCI(tT.map(x => x.R)), fa = S.stats(runC(pk.c, splitDay, midDay)), fb = S.stats(runC(pk.c, midDay, '9999'));
+    const curA = enabled ? S.stats(runC(fin, splitDay, midDay)).avgR : 0, curB = enabled ? S.stats(runC(fin, midDay, '9999')).avgR : 0;
+    const ok = pk.o > -99 && t.n >= 60 && fa.avgR > curA && fb.avgR > curB && t.avgR > 0 && eci[1] >= 0.05 && eci[0] > -0.05;
+    Object.assign(ens, { k: pk.k, adopted: ok, stats: { test: { n: t.n, hit: t.hit, avgR: t.avgR, ci95R: eci }, folds: [fa.avgR, fb.avgR] }, why: ok ? null : `Not adopted: TEST ${sg(t.avgR, 2)}R (n=${t.n}, CI [${sg(eci[0], 2)}, ${sg(eci[1], 2)}]), folds ${sg(fa.avgR, 2)} / ${sg(fb.avgR, 2)}R vs current ${sg(curA, 2)} / ${sg(curB, 2)}R` });
+    L.push(`  k=${pk.k} TEST ${cellS(t)} CI [${sg(eci[0], 2)}, ${sg(eci[1], 2)}] · fold A ${sg(fa.avgR, 2)}R · fold B ${sg(fb.avgR, 2)}R → ${ok ? 'ADOPTED (research only: the app has no stock vote yet)' : 'NOT adopted, stock F&O stays ' + (enabled ? 'on the single rule' : 'OFF')}`);
+  } else { ens.why = 'Fewer than 2 families with a positive TRAIN edge: no vote.'; L.push('  ' + ens.why); }
+  return { ens, enabled, why, signal: { fam: fin.fam, thr: fin.thr, sides: fin.sides }, exit: { stopAtr: fin.stopAtr, tgtAtr: fin.tgtAtr, hold: fin.hold }, adopted: Object.keys(STK_DEF).filter(k => fin[k] !== STK_DEF[k]), stats: { train: { n: trF.n, hit: trF.hit, avgR: trF.avgR, expPct: trF.expPct }, test: { n: teF.n, hit: teF.hit, avgR: teF.avgR, expPct: teF.expPct, pf: teF.pf, ci95R: ci, defaultAvgR: defTe.avgR, defaultN: defTe.n } }, famTable: famTable.map(r => ({ fam: r.fam, sides: r.sides, thr: r.thr, trainAvgR: r.trn.avgR, testAvgR: r.tst.avgR, testN: r.tst.n })) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- main
 async function main() {
-  const t0 = Date.now(), L = [], out = { version: 1, generatedAt: new Date().toISOString(), method: 'walk-forward: search on first 60% (≈ years 1-3), adopt only what also beats today\'s default on the last 40% (≈ years 4-5), after costs; premiums simulated (Black-Scholes on India VIX)', index: {}, stocks: null, oos: {} };
+  const t0 = Date.now(), L = [], out = { version: 2, generatedAt: new Date().toISOString(), method: 'walk-forward: search on first 60% (≈ years 1-3), adopt only what also beats today\'s default on the last 40% (≈ years 4-5), after costs; premiums simulated (Black-Scholes on India VIX)', index: {}, stocks: null, oos: {} };
   L.push('DayTrader Desk · F&O research · ' + out.generatedAt, 'All option premiums are SIMULATED (Black-Scholes, IV = India VIX × per-index factor + put skew). Results rank rules; they are not live results.',
     `STT/costs: ${JSON.stringify({ optSttSell: P.COST.OPT.stt26, slipOpt: P.SLIP.OPT })} (STT 0.15% on premium from ${P.COST.STT_HIKE}) · lots ${JSON.stringify(P.IDX_LOT)}`);
   let vixD = null; try { vixD = await yahoo('^INDIAVIX'); } catch (e) { log('no ^INDIAVIX:', e.message); L.push('WARNING: ^INDIAVIX unavailable, using realised-vol proxy.'); }
-  const verdict = [];
+  const verdict = [], ser = D => D ? { day: D.day, c: D.c } : null, opt = async y => { try { return await yahoo(y); } catch (e) { log('no', y, e.message); return null; } };
+  const IDXD = {}; for (const u of new Set([...WANT, 'NIFTY', 'BANKNIFTY'])) IDXD[u] = await opt(S.IDX[u].y);
+  const ext = { vix: ser(vixD), bank: ser(IDXD.BANKNIFTY), base: {}, us: ser(await opt('^GSPC')), fx: ser(await opt('INR=X')), crude: ser(await opt('BZ=F')) };
+  for (const u of WANT) ext.base[u] = ser(IDXD[u === 'BANKNIFTY' ? 'NIFTY' : u]);
+  L.push(`External series for the strategy vote: India VIX ${ext.vix ? 'ok' : 'MISSING'} · BANKNIFTY ${ext.bank ? 'ok' : 'MISSING'} · S&P 500 ${ext.us ? 'ok' : 'MISSING'} · USDINR ${ext.fx ? 'ok' : 'MISSING'} · Brent ${ext.crude ? 'ok' : 'MISSING'} (a missing series → that strategy abstains)`);
+  out.multi = { version: 1, method: 'independent strategies, each traded with the adopted option rules; vote of the strategies with a positive TRAIN edge (k on TRAIN); adopted per index only if it beats the current rule in both TEST folds, by ≥ ' + MARGIN_IDX + 'R overall, with n ≥ the floors and positive under every IV/slippage stress row', strategies: OC.STRATS.map(k => ({ k, label: OC.STRAT_LBL[k] })), rules: OC.STRAT_K, index: {}, stocks: null };
   for (const und of WANT) {
-    let D; try { D = await yahoo(S.IDX[und].y); } catch (e) { log(und, 'data failed:', e.message); L.push('', und + ': data unavailable (' + e.message + ') · skipped'); continue; }
+    const D = IDXD[und]; if (!D) { L.push('', und + ': data unavailable · skipped'); continue; }
     log(und, D.c.length, 'bars'); const M = prepIndex(und, D, vixD), r = runIndex(und, M, L);
-    out.index[und] = r.params; out.oos[und] = r.oos; verdict.push([und, r]);
+    out.index[und] = r.params; out.oos[und] = r.oos;
+    try { r.multi = runMulti(und, M, r, ext, L); out.multi.index[und] = r.multi; } catch (e) { log(und, 'multi failed:', e.stack || e.message); L.push('', '  strategy vote failed: ' + e.message); }
+    verdict.push([und, r]);
   }
   // stocks
   let stk = null;
@@ -352,7 +483,7 @@ async function main() {
     if (stocks.length >= 15) {
       let splitDay = null; const first = Object.values(out.index)[0]; if (first && first.stats) splitDay = P.addDays(first.stats.trainTo, 1);
       if (!splitDay) { const s0 = stocks[0], k = s0.a + Math.floor((s0.n - 1 - s0.a) * 0.6); splitDay = s0.D.day[k]; }
-      stk = runStocks(stocks, splitDay, L); out.stocks = stk; out.oos.stocks = stk.stats.test;
+      stk = runStocks(stocks, splitDay, L); out.multi.stocks = stk.ens; delete stk.ens; out.stocks = stk; out.oos.stocks = stk.stats.test;
     } else L.push('', 'STOCK FUTURES: fewer than 15 stocks loaded · skipped');
   } catch (e) { log('stocks failed:', e.stack || e.message); L.push('', 'STOCK FUTURES: failed (' + e.message + ')'); }
   // summary
@@ -361,6 +492,9 @@ async function main() {
     const p = out.index[und], keys = Object.keys(p).filter(k => !['enabled', 'why', 'sim', 'stats'].includes(k));
     S1.push(`  ${pad(und, 10)} ${r.nChanged ? keys.length + ' parameter(s) tuned: ' + keys.join(', ') : 'defaults kept (nothing beat them out-of-sample)'} · TEST avgR ${sg(r.sf.avgR, 2)} (default ${sg(r.sd.avgR, 2)}), exp ${sg(r.sf.expPct, 1)}%/trade, hit ${f1(r.sf.hit, 0)}%, n=${r.sf.n} · ${p.enabled ? 'calls ON' : 'CALLS OFF: ' + (p.why || 'no after-cost edge out-of-sample')}${r.robustOK ? '' : ' · fragile: edge disappears under IV×/slippage stress'}`);
   }
+  for (const [und, r] of verdict) { const e = r.multi && r.multi.ens; if (!e) continue; const m = r.multi.strats, el = e.members;
+    S1.push(`  ${pad(und + ' vote', 10)} ${el.length} of ${OC.STRATS.length} strategies with a TRAIN edge (${el.join(', ') || 'none'})${e.k ? `, k=${e.k}` : ''} · ${e.adopted ? 'ADOPTED' : 'not adopted'}${e.stats ? ` · TEST ${sg(e.stats.test.avgR, 2)}R n=${e.stats.test.n}` : ''} · best single OOS: ${OC.STRATS.filter(s => m[s].test.n >= 20).sort((a, b) => m[b].test.avgR - m[a].test.avgR).slice(0, 2).map(s => `${s} ${sg(m[s].test.avgR, 2)}R`).join(', ') || '–'}`); }
+  if (out.multi.stocks) S1.push(`  STOCKS vote ${out.multi.stocks.members.length} families · ${out.multi.stocks.adopted ? 'ADOPTED (research only)' : 'not adopted'}${out.multi.stocks.stats ? ` · TEST ${sg(out.multi.stocks.stats.test.avgR, 2)}R n=${out.multi.stocks.stats.test.n}` : ''}`);
   if (stk) S1.push(`  STOCKS     ${stk.adopted.length ? 'tuned: ' + stk.adopted.join(', ') : 'defaults kept'} · ${stk.signal.fam} ${stk.signal.sides} thr ${stk.signal.thr}; TEST avgR ${sg(stk.stats.test.avgR, 2)} (default ${sg(stk.stats.test.defaultAvgR, 2)}), n=${stk.stats.test.n} · ${stk.enabled ? 'ON' : 'OFF: no OOS edge'}`);
   S1.push('', `Runtime ${((Date.now() - t0) / 60000).toFixed(1)} min.`);
   L.push(...S1);
@@ -370,4 +504,4 @@ async function main() {
   console.log(L.join('\n'));
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-module.exports = { indexEnabled, prepIndex, makeEval, PARAMS, search, select, prepStock, stockSide, stockTrade };
+module.exports = { indexEnabled, prepIndex, makeEval, PARAMS, EXIT_PARAMS, search, select, simplify, runMulti, stratFeatures, prepStock, stockSide, stockTrade, tgtOut };

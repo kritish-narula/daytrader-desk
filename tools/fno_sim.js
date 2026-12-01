@@ -14,7 +14,7 @@ const IDX = {
 const DEFAULT_CFG = {
   sig: { wI: 0.3, wS: 0.7, wH: 0, thr: 65, trend: 'none', vixPctMax: 100, vixMax: 99, vixMin: 0, gapAgainst: null, gapWith: null, dowSkip: [], bigSkip: null },
   strike: { mode: 'delta', aim: 0.55 },
-  exit: { minDays: 4, hold: 3, sl: 0.5, stopU: 'lvl', tgt: { kind: 'lvl', v: 0 }, trail: null, ivSpread: 100 },
+  exit: { minDays: 4, expNext: false, hold: 3, sl: 0.5, stopU: 'lvl', tgt: { kind: 'lvl', v: 0 }, trail: null, ivSpread: 100 },
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -37,21 +37,24 @@ function pickStrike(M, sim, S, side, rule, day, exp, j) {
   return best;
 }
 const expCache = new Map();
-function expiryOf(M, day, minSessions) {
-  const key = M.und + '|' + day + '|' + minSessions; let v = expCache.get(key); if (v !== undefined) return v;
-  v = P.pickExpiry(M.und, day, minSessions, M.extra) || null; expCache.set(key, v); return v;
+// expNext: take the expiry AFTER the first one with enough sessions (e.g. next week's weekly instead of this week's)
+function expiryOf(M, day, minSessions, expNext) {
+  const key = M.und + '|' + day + '|' + minSessions + '|' + (expNext ? 1 : 0); let v = expCache.get(key); if (v !== undefined) return v;
+  v = P.pickExpiry(M.und, day, minSessions, M.extra) || null;
+  if (v && expNext) { const L = P.expiries(M.und, day, 8, M.extra), k = L.indexOf(v); v = k >= 0 && L[k + 1] ? L[k + 1] : null; }
+  expCache.set(key, v); return v;
 }
 
 // ---------- one outright option trade ----------
 // M: {und, D (o,h,l,c,day), atr[], lot, extra, vixAt(j, mom), lv(i, dir) → {stop,t1,t2}}; entry at the OPEN of bar i+1 (signal at the close of bar i).
 function simOption(M, sim, i, side, cfg) {
   const D = M.D, e = i + 1, n = D.c.length; if (e >= n - 1) return null;
-  const X = cfg.exit, day = D.day[e], exp = expiryOf(M, day, X.minDays); if (!exp) return null;
+  const X = cfg.exit, day = D.day[e], exp = expiryOf(M, day, X.minDays, X.expNext); if (!exp) return null;
   const dir = side === 'CE' ? 1 : -1, u0 = D.o[e], K = pickStrike(M, sim, u0, side, cfg.strike, day, exp, e), c = { k: K, cp: side, exp }, qty = M.lot;
   const fill = P.slip('OPT', optPx(M, sim, c, u0, day, 'open', e), 'B'); if (!(fill > 0)) return null;
   const costs0 = P.orderCost('OPT', 'B', fill * qty, day), L = (X.stopU === 'lvl' || X.tgt.kind === 'lvl') ? M.lv(i, dir) : null;
   let stopU = X.stopU === 'lvl' ? L.stop : ok(X.stopU) ? u0 - dir * X.stopU * M.atr[i] : null;
-  let tgtPrem = X.tgt.kind === 'prem' ? fill * (1 + X.tgt.v) : null, tgtU = X.tgt.kind === 'und' ? u0 + dir * X.tgt.v * M.atr[i] : X.tgt.kind === 'lvl' ? L.t1 : null;
+  let tgtPrem = X.tgt.kind === 'prem' ? fill * (1 + X.tgt.v) : X.tgt.kind === 'R' ? fill * (1 + X.tgt.v * X.sl) : null, tgtU = X.tgt.kind === 'und' ? u0 + dir * X.tgt.v * M.atr[i] : X.tgt.kind === 'lvl' ? L.t1 : null;
   const t2U = X.tgt.kind === 'lvl' ? L.t2 : null, premStop = fill * (1 - X.sl);
   let rem = 1, gross = 0, costs = costs0, trailStop = 0, peak = fill, hitT1 = false, why = '', exitDay = day, held = 0;
   const sell = (px, frac, d) => { const sp = P.slip('OPT', px, 'S'); gross += (sp - fill) * qty * frac; costs += P.orderCost('OPT', 'S', sp * qty * frac, d); rem -= frac; };
@@ -93,7 +96,7 @@ function simOption(M, sim, i, side, cfg) {
 // ---------- debit spread (used when IV is rich): buy the picked strike, sell `w` strikes further out. Close-based exits (simple) ----------
 function simSpread(M, sim, i, side, cfg) {
   const D = M.D, e = i + 1, n = D.c.length; if (e >= n - 1) return null;
-  const X = cfg.exit, day = D.day[e], exp = expiryOf(M, day, X.minDays); if (!exp) return null;
+  const X = cfg.exit, day = D.day[e], exp = expiryOf(M, day, X.minDays, X.expNext); if (!exp) return null;
   const dir = side === 'CE' ? 1 : -1, u0 = D.o[e], K1 = pickStrike(M, sim, u0, side, cfg.strike, day, exp, e), step = E.strikeStep(M.und, u0), w = Math.max(2, Math.round(u0 * 0.01 / step)) * step, K2 = K1 + dir * w;
   const c1 = { k: K1, cp: side, exp }, c2 = { k: K2, cp: side, exp }, qty = M.lot;
   const b0 = P.slip('OPT', optPx(M, sim, c1, u0, day, 'open', e), 'B'), s0 = P.slip('OPT', optPx(M, sim, c2, u0, day, 'open', e), 'S'), debit = b0 - s0; if (!(debit > 0.5) || debit >= w) return null;

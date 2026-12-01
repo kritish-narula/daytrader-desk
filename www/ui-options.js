@@ -258,7 +258,7 @@
       <span class="${ch ? srcCls(ch.src) : 'note wa'} pill">${ch ? (ch.src === 'Model' ? 'Estimated' : esc(ch.src.replace(' LTP', ''))) + ' ' + tm(ch.liveAt || ch.ts || ch.at) : esc(o.dataSrc || '')}</span></div>`;
     const scores = `<div class="cp"><div class="${o.side === 'CE' ? 'on' : ''}"><span>CALL (CE)</span><b class="${o.ce >= 65 ? 'up' : o.ce <= 40 ? 'dn' : 'wa'}">${o.ce}</b></div><div class="${o.side === 'PE' ? 'on' : ''}"><span>PUT (PE)</span><b class="${o.pe >= 65 ? 'up' : o.pe <= 40 ? 'dn' : 'wa'}">${o.pe}</b></div></div>`;
     const links = `<div class="oc-btns"><button class="btn g sm" data-oc="${esc(o.sym)}"${ch ? ` data-exp="${ch.exp}"` : ''}>⛓ Option chain</button><button class="btn g sm optOpen" data-sym="${esc(o.sym)}">Full analysis</button></div>`;
-    const tn = o.tuned && window.OC && OC.tuneText ? `<div class="note tune" style="margin-top:6px">🧪 ${esc(OC.tuneText(o.tuned))}</div>` : ''; // measured backtest stats behind the call (tools/fno_research.js → data/fno_params.json)
+    const tn = (o.tuned && window.OC && OC.tuneText ? `<div class="note tune" style="margin-top:6px">🧪 ${esc(OC.tuneText(o.tuned))}</div>` : '') + (o.ens && window.OC && OC.ensHTML ? OC.ensHTML(o.ens, esc) : ''); // measured backtest stats behind the call (tools/fno_research.js → data/fno_params.json) + "k of N strategies agree"
     if (!c || c.notrade) {
       return `<div class="card opt pc" id="opt_${o.sym}">${head}
         <div class="buyline b0"><b>NO TRADE</b><span>${esc(c ? c.notrade : o.callErr ? 'Option data error: ' + o.callErr : 'Analysing…')}</span></div>${scores}

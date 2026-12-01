@@ -176,6 +176,7 @@
     minSlPct: 0.15,   // premium stop at least 15 % below entry (noise)
     maxSlPct: 0.45,   // and never more than 45 % (cap: exit on the premium even if spot hasn't hit its stop)
     maxSpreadPct: 0.03, minOIShare: 0.08, minRR: 1.2, minConf: 60,
+    staleMin: 10,     // market open: quotes older than this many minutes are not used to price a call
     holdDays: { intraday: 0.2, swing: 3 },   // calendar days of theta charged to targets (half to the stop)
     minDaysLeft: { intraday: 2, swing: 4 },  // trading days to expiry; nearer → next expiry
   };
@@ -195,8 +196,9 @@
   };
   // which expiry to trade: nearest with enough sessions left
   OC.pickExpiry = function (expiries, hz, now = Date.now(), cfg) {
-    const need = ((cfg || OC.CFG).minDaysLeft[hz]) || 2;
-    return expiries.find(e => OC.tradingDaysLeft(e, now) >= need) || expiries[expiries.length - 1] || null;
+    const C = cfg || OC.CFG, need = C.minDaysLeft[hz] || 2, today = istParts(now).day, L = (expiries || []).filter(e => e >= today).sort(); // never an expired contract
+    const i = L.findIndex(e => OC.tradingDaysLeft(e, now) >= need); if (i < 0) return L[L.length - 1] || null;
+    return C.expNext && hz === 'swing' && L[i + 1] ? L[i + 1] : L[i];
   };
   // o: analysis from indexOption() {sym, side, ce, pe, L:{entry,stop,t1,t2}, hzKey:'intraday'|'swing', open, late}
   // ch: enriched chain with analytics; ctx: {hv (annual), vix (pts), now}
@@ -210,13 +212,21 @@
     if (!ch || !ch.rows || !ch.rows.length) return no('No option prices available for this underlying right now.');
     const cp = o.side, sd = cp.toLowerCase(), dir = cp === 'CE' ? 1 : -1, S = ch.spot, L = o.L, an = ch.an || {};
     res.exp = ch.exp; res.daysLeft = OC.tradingDaysLeft(ch.exp, now); res.calDays = OC.calDaysLeft(ch.exp, now); res.lot = ch.lot; res.src = ch.src; res.est = ch.src === 'Model';
+    // ---- edge cases: expired / expiry-day (0 DTE) contract, stale quotes, unknown lot
+    if (ch.exp < istParts(now).day || res.daysLeft < 1) return no(`The ${ch.exp} contract has expired: reload the chain for the next expiry.`);
+    if (res.daysLeft <= 1) return no(`Expiry day (0 DTE) for the ${ch.exp} contract: time value collapses intraday and the research never buys it. Next expiry only.`);
+    const qAt = Math.max(ch.ts || 0, ch.liveAt || 0); // quote time from NSE's timestamp / the last mStock LTP overlay (not our fetch time)
+    if (o.open && ch.src !== 'Model' && qAt > 0 && now - qAt > C.staleMin * 60e3) return no(`Option prices are stale (last quote ${new Date(qAt + 5.5 * 3600e3).toISOString().slice(11, 16)} IST, over ${C.staleMin} min old): not pricing a call off them. Refresh the chain.`);
+    if (!(ch.lot > 0)) res.warn.push('Lot size unknown for this expiry (log in to mStock for the exchange contract list): check the lot before sizing.');
     // ---- candidates: right side, priced, Greeks known, within ±12 strikes of ATM
     const near = ch.rows.filter(r => r[sd] && r[sd].ltp > 0 && r[sd].g && Math.abs(r.k - S) <= 12 * (an.step || S * 0.01));
+    const depth = o.open !== false && ch.src !== 'Model' && ch.rows.some(q => (q.ce && q.ce.bid > 0) || (q.pe && q.pe.bid > 0));
     const maxOI = Math.max(0, ...near.map(r => r[sd].oi || 0)), ois = near.map(r => r[sd].oi || 0).filter(v => v > 0).sort((a, b) => a - b), medOI = ois.length ? ois[ois.length >> 1] : 0;
     const liq = r => {
       const x = r[sd], why = [];
       if (medOI > 0 && (x.oi || 0) < C.minOIShare * medOI * 3) why.push('low OI'); // < 25 % of the typical strike's OI
       if (x.bid > 0 && x.ask > 0 && (x.ask - x.bid) / ((x.ask + x.bid) / 2) > C.maxSpreadPct && x.ask - x.bid > 0.5) why.push('wide bid/ask');
+      if (depth && !(x.bid > 0)) why.push('no bid'); // the chain has a market depth but nobody bids this strike: you could not get out
       if (ch.src !== 'Model' && ch.hasVol && !(x.vol > 0) && o.open) why.push('no volume');
       return why;
     };
@@ -284,8 +294,8 @@
     res.rich = rich; res.conf = Math.round(clamp(conf, 0, 100));
     // ---- debit spread when IV is rich: buy the picked strike, sell the strike at/just beyond Target 1
     if (rich) {
-      const cands = ch.rows.filter(q => q[sd] && q[sd].ltp > 0 && (dir > 0 ? q.k > K && q.k >= L.t1 : q.k < K && q.k <= L.t1)).sort((a, b) => dir * (a.k - b.k));
-      const sr = cands[0] || ch.rows.filter(q => q[sd] && q[sd].ltp > 0 && dir * (q.k - K) > 0).sort((a, b) => dir * (a.k - b.k))[1];
+      const cands = ch.rows.filter(q => q[sd] && q[sd].ltp > 0 && (!depth || q[sd].bid > 0) && (dir > 0 ? q.k > K && q.k >= L.t1 : q.k < K && q.k <= L.t1)).sort((a, b) => dir * (a.k - b.k));
+      const sr = cands[0] || ch.rows.filter(q => q[sd] && q[sd].ltp > 0 && (!depth || q[sd].bid > 0) && dir * (q.k - K) > 0).sort((a, b) => dir * (a.k - b.k))[1];
       if (sr) {
         const sx = sr[sd], buyPx = x.ask > 0 ? x.ask : E, sellPx = sx.bid > 0 ? sx.bid : sx.ltp, debit = r05(buyPx - sellPx), width = Math.abs(sr.k - K);
         if (debit > 0 && width > debit) res.spread = { buyK: K, sellK: sr.k, buyPx: r05(buyPx), sellPx: r05(sellPx), sellKey: sx.key || null, debit, width, maxProfit: r2(width - debit), maxLoss: debit, maxProfitLot: r2((width - debit) * lot), maxLossLot: r2(debit * lot), be: K + dir * debit, rr: r2((width - debit) / debit) };
@@ -315,8 +325,18 @@
   // 3b. Tuned parameters (data/fno_params.json, weekly walk-forward research by tools/fno_research.js)
   //     Missing file / missing keys → today's constants. Premiums in that research are SIMULATED, so everything here is labelled "backtest".
   // ======================================================================================================
-  const TUNE_META = ['enabled', 'why', 'sim', 'stats'];
-  OC.tunedFor = function (und, P) { P = P || root.FNO_PARAMS; const t = P && P.index && P.index[und]; return t && typeof t === 'object' ? t : null; };
+  const TUNE_META = ['enabled', 'why', 'sim', 'stats', 'ens'];
+  OC.EXIT_KEYS = ['strike', 'minDays', 'expNext', 'hold', 'sl', 'stopU', 'tgt', 'trail', 'ivSpread'];
+  // tuned parameters for an index. When the research ADOPTED the multi-strategy vote (P.multi.index[und].ens.adopted), the returned
+  // object is the engine's entry keys + the ensemble's option-selection/exit keys + the ensemble's stats (enabled even if the single-engine
+  // rule is off). P.index[und] itself is never changed, so older app builds keep the old single-engine behaviour.
+  OC.tunedFor = function (und, P) {
+    P = P || root.FNO_PARAMS; const t = P && P.index && P.index[und]; if (!t || typeof t !== 'object') return null;
+    const m = P.multi && P.multi.index && P.multi.index[und], e = m && m.ens;
+    if (!e || !e.adopted) return t;
+    const o = Object.assign({}, t); for (const k of OC.EXIT_KEYS) delete o[k];
+    return Object.assign(o, e.exit || {}, { enabled: true, why: null, stats: e.stats || t.stats, ens: { k: e.k, n: (e.members || []).length, members: e.members || [] } });
+  };
   OC.hasTuned = t => !!t && Object.keys(t).some(k => !TUNE_META.includes(k));
   OC.needsVix = t => !!t && (t.vixMax != null || t.vixMin != null || t.vixPctMax != null || t.ivSpread != null);
   // OC.CFG with the tuned strike band / expiry / stop / hold applied (a copy; OC.CFG itself is never modified)
@@ -324,6 +344,7 @@
     const C = JSON.parse(JSON.stringify(OC.CFG)); if (!t) return C;
     if (t.strike) { const a = t.strike.mode === 'delta' ? t.strike.aim : ({ 1: 0.62, 0: 0.5, '-1': 0.4 })[t.strike.n]; if (a > 0) { C.deltaAim = a; C.deltaLo = r2(clamp(a - 0.1, 0.2, 0.9)); C.deltaHi = r2(clamp(a + 0.1, 0.3, 0.9)); } }
     if (t.minDays != null) { C.minDaysLeft.swing = t.minDays; C.minDaysLeft.intraday = Math.min(C.minDaysLeft.intraday, t.minDays); }
+    if (t.expNext) C.expNext = true; // research: the expiry AFTER the first one with enough sessions
     if (t.hold != null) C.holdDays.swing = Math.max(1, Math.round(t.hold * 1.4 * 10) / 10);
     if (t.sl != null) { C.minSlPct = t.sl; C.maxSlPct = t.sl; }
     return C;
@@ -342,6 +363,7 @@
       case 'e50adx': if (dir * (c - f.e50) <= 0 || !(f.adx > 20)) return 'Tuned filter: needs price on the trade side of the 50 EMA and ADX > 20.'; break;
       default:
     }
+    if ((t.vixMax != null || t.vixMin != null || t.vixPctMax != null) && !(f.vix > 0)) return 'Tuned filter needs India VIX, which is unavailable right now: no call until it loads.';
     if (t.vixMax != null && f.vix > t.vixMax) return `Tuned filter: India VIX ${f.vix.toFixed(1)} is above ${t.vixMax} (options too expensive).`;
     if (t.vixMin != null && f.vix < t.vixMin) return `Tuned filter: India VIX ${f.vix.toFixed(1)} is below ${t.vixMin} (too little movement).`;
     if (t.vixPctMax != null && f.vixPct > t.vixPctMax) return `Tuned filter: VIX at its ${Math.round(f.vixPct)}th 1-year percentile (limit ${t.vixPctMax}).`;
@@ -353,11 +375,11 @@
   // one line of measured backtest stats for the card; label makes clear it is simulated
   OC.tuneInfo = function (t) {
     const st = t && t.stats && t.stats.test; if (!st || !(st.n > 0)) return null;
-    return { tuned: OC.hasTuned(t), why: t.why || null, n: st.n, hit: st.hit, avgR: st.avgR, expPct: st.expPct, from: t.stats.from, to: t.stats.to, ci: st.ci95R || null, enabled: t.enabled !== false };
+    return { tuned: OC.hasTuned(t), why: t.why || null, n: st.n, hit: st.hit, avgR: st.avgR, expPct: st.expPct, from: t.stats.from, to: t.stats.to, ci: st.ci95R || null, enabled: t.enabled !== false, ens: t.ens || null };
   };
   OC.tuneText = function (i) {
     if (!i) return ''; if (!i.enabled) return `Calls switched off by the weekly 5y backtest: ${i.why || 'no after-cost edge out-of-sample'} (simulated premiums; re-tested every Sunday).`; const f = (x, d = 1) => (x >= 0 ? '+' : '') + x.toFixed(d);
-    return `${i.tuned ? 'Tuned on 5y data' : 'Defaults checked on 5y data (nothing beat them)'} · backtest out-of-sample (simulated premiums, after costs): ${f(i.expPct)}% per trade, avg ${f(i.avgR, 2)}R, hit ${Math.round(i.hit)}% over ${i.n} trades. Not a live track record.`;
+    return `${i.ens ? `${i.ens.k}-of-${i.ens.n} strategy vote adopted on 5y data` : i.tuned ? 'Tuned on 5y data' : 'Defaults checked on 5y data (nothing beat them)'} · backtest out-of-sample (simulated premiums, after costs): ${f(i.expPct)}% per trade, avg ${f(i.avgR, 2)}R, hit ${Math.round(i.hit)}% over ${i.n} trades. Not a live track record.`;
   };
   // stock F&O gate from the same file: which side the research found an edge on
   OC.stockGate = function (side, P) { // side: 'long' | 'short'
@@ -366,6 +388,81 @@
     const sd = s.signal && s.signal.sides; if (sd && sd !== 'both' && sd !== side) return { ok: false, tuned: true, why: `Backtest found an edge only on the ${sd} side for stock futures.` };
     return { ok: true, tuned: true };
   };
+
+  // ======================================================================================================
+  // 3c. Independent index strategies + k-of-N vote (pure; the SAME code runs in tools/fno_research.js and in the app, so the
+  //     card shows exactly the vote the research measured). Each strategy gives 'CE' | 'PE' | null (no trade) at the close of the
+  //     last completed bar i, for an entry at the next open. Missing inputs (no VIX / no US / no FX data) → that strategy abstains.
+  // ======================================================================================================
+  OC.STRATS = ['engine', 'trend', 'donch', 'mr', 'vol', 'gap', 'dow', 'rs', 'us', 'macro'];
+  OC.STRAT_LBL = { engine: 'Engine score', trend: 'EMA20/50+ADX trend', donch: 'Donchian-20 breakout', mr: 'RSI(2)/%B mean reversion', vol: 'VIX regime', gap: 'Opening gap', dow: 'Weekday/expiry seasonality', rs: 'Bank vs index strength', us: 'US overnight (S&P 500)', macro: 'USDINR + Brent' };
+  OC.STRAT_K = { adxTrend: 20, adxRange: 20, rsiLo: 10, rsiHi: 90, vixLoPct: 60, vixHiPct: 70, vixChg: 0.05, z: 1 };
+  // index of the last bar with day ≤ d (strict: < d) in a {day[], c[]} series, −1 if none
+  OC.idxAt = function (s, d, strict) {
+    if (!s || !s.day || !s.day.length) return -1; let lo = 0, hi = s.day.length - 1, r = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (strict ? s.day[m] < d : s.day[m] <= d) { r = m; lo = m + 1; } else hi = m - 1; }
+    return r;
+  };
+  const sdOf = a => { if (a.length < 2) return NaN; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1)); };
+  const lnr = (c, j, k) => c[j] > 0 && c[j - k] > 0 ? Math.log(c[j] / c[j - k]) : NaN;
+  // z-score of the latest k-bar log return against the last `w` overlapping k-bar returns (series s at index j)
+  function zRet(s, j, k, w) { if (!s || j < k + w) return NaN; const r = []; for (let q = j - w + 1; q <= j; q++) { const x = lnr(s.c, q, k); if (isFinite(x)) r.push(x); } const sd = sdOf(r), x = lnr(s.c, j, k); return sd > 0 && isFinite(x) ? x / sd : NaN; }
+  // features at bar i. D daily bars {o,h,l,c,day}, I = Engine.indicators(D) (e20, e50, adx, atr), X = {entryOpen|null, entryDay, engine side,
+  // isExpDay, vix, bank, base, us, fx, crude: {day[], c[]} or null}
+  OC.stratFeat = function (D, I, i, X = {}) {
+    const c = D.c[i], F = { c, e20: I.e20[i], e50: I.e50[i], adx: I.adx[i], atr: I.atr[i], engine: X.engine || null, entryDay: X.entryDay || null, isExpDay: !!X.isExpDay };
+    F.dow = X.entryDay ? new Date(X.entryDay + 'T00:00:00Z').getUTCDay() : null;
+    if (i >= 21) { let H = -Infinity, L = Infinity; for (let j = i - 20; j < i; j++) { H = Math.max(H, D.h[j]); L = Math.min(L, D.l[j]); } F.donHi = H; F.donLo = L; }
+    if (i >= 50) { let ag = 0, al = 0; const a0 = i - 49; for (let j = a0; j <= i; j++) { const d = D.c[j] - D.c[j - 1], g = Math.max(d, 0), l = Math.max(-d, 0); if (j < a0 + 2) { ag += g / 2; al += l / 2; } else { ag = (ag + g) / 2; al = (al + l) / 2; } } F.rsi2 = al === 0 ? 100 : 100 - 100 / (1 + ag / al); }
+    if (i >= 20) { const w = D.c.slice(i - 19, i + 1), m = w.reduce((a, b) => a + b, 0) / 20, sd = Math.sqrt(w.reduce((a, b) => a + (b - m) * (b - m), 0) / 20); F.pctB = sd > 0 ? (c - (m - 2 * sd)) / (4 * sd) : 0.5; }
+    F.gapAtr = X.entryOpen > 0 && F.atr > 0 ? (X.entryOpen - c) / F.atr : null;
+    const day = D.day[i];
+    if (X.vix) { const j = OC.idxAt(X.vix, day); if (j >= 1 && X.vix.c[j] > 0) { F.vix = X.vix.c[j]; F.vixChg = X.vix.c[j - 1] > 0 ? F.vix / X.vix.c[j - 1] - 1 : NaN; if (j >= 60) { let k = 0, m = 0; for (let q = Math.max(0, j - 251); q <= j; q++) { m++; if (X.vix.c[q] <= F.vix) k++; } F.vixPct = k / m * 100; } } }
+    if (X.bank && X.base) { const jb = OC.idxAt(X.bank, day), jw = OC.idxAt(X.base, day); if (jb >= 70 && jw >= 70) { const x = []; for (let q = 0; q < 60; q++) { const v = lnr(X.bank.c, jb - q, 5) - lnr(X.base.c, jw - q, 5); if (isFinite(v)) x.push(v); } const sd = sdOf(x); F.rsZ = sd > 0 ? x[0] / sd : NaN; } }
+    if (X.us && X.entryDay) { const j = OC.idxAt(X.us, X.entryDay, true); if (j >= 22) { const r = []; for (let q = j - 20; q < j; q++) r.push(lnr(X.us.c, q, 1)); const sd = sdOf(r.filter(isFinite)); F.usZ = sd > 0 ? lnr(X.us.c, j, 1) / sd : NaN; F.usDay = X.us.day[j]; } }
+    if (X.fx) F.fxZ = zRet(X.fx, OC.idxAt(X.fx, day), 5, 60);
+    if (X.crude) F.crZ = zRet(X.crude, OC.idxAt(X.crude, day), 5, 60);
+    return F;
+  };
+  // sc: per-index strategy config from the research ({gap:{mode:'cont'|'fade', thr}, dow:{d1..d5, xd: 'CE'|'PE'}}); absent → defaults / abstain
+  OC.stratVotes = function (F, sc = {}) {
+    const K = OC.STRAT_K, v = {}, fin = x => typeof x === 'number' && isFinite(x), sd = b => b > 0 ? 'CE' : b < 0 ? 'PE' : null;
+    v.engine = F.engine || null;
+    v.trend = fin(F.e20) && fin(F.e50) && fin(F.adx) && F.adx > K.adxTrend ? (F.e20 > F.e50 && F.c > F.e20 ? 'CE' : F.e20 < F.e50 && F.c < F.e20 ? 'PE' : null) : null;
+    v.donch = fin(F.donHi) ? (F.c > F.donHi ? 'CE' : F.c < F.donLo ? 'PE' : null) : null;
+    v.mr = fin(F.adx) && F.adx < K.adxRange && fin(F.rsi2) && fin(F.pctB) ? (F.rsi2 < K.rsiLo || F.pctB < 0 ? 'CE' : F.rsi2 > K.rsiHi || F.pctB > 1 ? 'PE' : null) : null;
+    v.vol = fin(F.vixPct) && fin(F.vixChg) ? (F.vixPct <= K.vixLoPct && F.vixChg >= K.vixChg ? 'PE' : F.vixPct >= K.vixHiPct && F.vixChg <= -K.vixChg ? 'CE' : null) : null;
+    const g = sc.gap || { mode: 'cont', thr: 0.25 }; v.gap = fin(F.gapAtr) && Math.abs(F.gapAtr) >= g.thr ? sd(Math.sign(F.gapAtr) * (g.mode === 'fade' ? -1 : 1)) : null;
+    const t = sc.dow || {}; v.dow = (F.isExpDay && t.xd) || (F.dow != null && t['d' + F.dow]) || null;
+    v.rs = fin(F.rsZ) ? (F.rsZ > K.z ? 'CE' : F.rsZ < -K.z ? 'PE' : null) : null;
+    v.us = fin(F.usZ) ? (F.usZ > K.z ? 'CE' : F.usZ < -K.z ? 'PE' : null) : null;
+    const m = (fin(F.fxZ) ? (F.fxZ > K.z ? -1 : F.fxZ < -K.z ? 1 : 0) : 0) + (fin(F.crZ) ? (F.crZ > K.z ? -1 : F.crZ < -K.z ? 1 : 0) : 0); v.macro = sd(m);
+    return v;
+  };
+  // k-of-N vote among the ensemble members (strategies with a positive TRAIN edge). ens = {members[], k, vixVeto}
+  OC.ensSide = function (votes, ens, F = {}) {
+    const mem = (ens && ens.members) || [], ce = mem.filter(s => votes[s] === 'CE'), pe = mem.filter(s => votes[s] === 'PE'), top = Math.max(ce.length, pe.length);
+    const r = { n: mem.length, need: ens ? ens.k : 0, ce, pe, side: null, agree: [], k: 0, why: null };
+    const maj = ce.length > pe.length ? 'CE' : pe.length > ce.length ? 'PE' : null; r.agree = maj === 'CE' ? ce : maj === 'PE' ? pe : []; r.k = r.agree.length; r.maj = maj;
+    if (!mem.length) { r.why = 'No strategy had a positive edge in the 5-year training window.'; return r; }
+    if (!maj) { r.why = top ? `Strategy vote split ${ce.length} CALL vs ${pe.length} PUT: no majority.` : `None of the ${mem.length} strategies with a training edge gives a signal today.`; return r; }
+    if (top < ens.k) { r.why = `Only ${top} of ${mem.length} strategies agree (${maj === 'CE' ? 'CALL' : 'PUT'}); the backtest needs ${ens.k}+.`; return r; }
+    if (ens.vixVeto != null && ens.vixVeto < 100) {
+      if (!(typeof F.vixPct === 'number' && isFinite(F.vixPct))) { r.why = 'India VIX unavailable: the VIX veto of the strategy vote cannot be checked.'; return r; }
+      if (F.vixPct > ens.vixVeto) { r.why = `India VIX at its ${Math.round(F.vixPct)}th 1-year percentile (> ${ens.vixVeto}): options too expensive to buy.`; return r; }
+    }
+    r.side = maj; return r;
+  };
+  // one card line: "k of N strategies agree"; esc = the app's HTML escaper
+  OC.ensHTML = function (e, esc = s => String(s)) {
+    if (!e || !(e.n >= 0)) return ''; const L = s => OC.STRAT_LBL[s] || s, side = e.side || e.maj;
+    const head = !e.n ? 'Strategy vote: no strategy had a training edge' : side ? `${e.k} of ${e.n} strategies agree on ${side === 'CE' ? 'CALL' : 'PUT'}` : `0 of ${e.n} strategies agree`;
+    const list = e.agree && e.agree.length ? ': ' + e.agree.map(L).join(', ') : '', opp = side && (side === 'CE' ? e.pe : e.ce) || [];
+    const tail = e.adopted ? (e.side ? ` (vote adopted by the 5y backtest, needs ${e.need}+)` : ` · ${e.why || 'no trade'}`) : ' (info only: the backtest kept the single-engine rule)';
+    return `<div class="note ens" style="margin-top:6px">🗳 ${esc(head + list + (opp.length ? ` · against: ${opp.map(L).join(', ')}` : '') + tail)}</div>`;
+  };
+  // index → exact strike grid (never an off-grid strike); stocks without a known step → caller's step
+  OC.roundStrike = function (und, px, step) { const s = step || ({ NIFTY: 50, BANKNIFTY: 100, FINNIFTY: 50, MIDCPNIFTY: 25, SENSEX: 100, BANKEX: 100, NIFTYNXT50: 100 })[und] || 50; return Math.round(px / s) * s; };
 
   // HV20 (annualised, close-to-close) from a daily close series
   OC.hv = function (c, n = 20) {
@@ -621,6 +718,28 @@
     if (ch.exp !== ch.expiries[0]) call.expWhy = `Nearest expiry ${ch.expiries[0]} has fewer than ${(ctx.cfg || OC.CFG).minDaysLeft[hz]} trading days left: using the next one.`;
     call.ctx = { hv, vix };
     return { call, ch };
+  };
+
+  // ---- multi-strategy vote for an index card (hook in app.js indexOption). Same features/rules as tools/fno_research.js (OC.stratFeat /
+  // stratVotes / ensSide). c = {D (daily bars, today's forming bar last when open), I (indicators of the completed bars), open, side (engine side
+  // after its tuned filters)}. Returns null when the research file has no vote for this index.
+  async function dailySeries(ys, range, dropForming) {
+    try {
+      if (typeof chart !== 'function') return null; // eslint-disable-line no-undef
+      const d = await cached('S|' + ys + '|' + range, 600e3, () => chart(ys, range, '1d')); // eslint-disable-line no-undef
+      const s = { day: d.D.day.slice(), c: d.D.c.slice() }; if (dropForming && s.c.length > 1) { s.day.pop(); s.c.pop(); } return s.c.length > 30 ? s : null;
+    } catch (e) { return null; }
+  }
+  OC.ensApply = async function (und, TP, c) {
+    const P = root.FNO_PARAMS, m = P && P.multi && P.multi.index && P.multi.index[und]; if (!m || !m.ens || !c || !c.D || !c.I) return null;
+    const D = c.D, n = D.c.length, bi = c.open ? n - 2 : n - 1, ys = u => (typeof ySym === 'function' ? ySym(u, 'IN') : { NIFTY: '^NSEI', BANKNIFTY: '^NSEBANK', SENSEX: '^BSESN' }[u]); // eslint-disable-line no-undef
+    const p = istParts(); let entryDay = p.day; if (!c.open && (p.mins >= 555 || !OC.isTradingDay(entryDay))) { do entryDay = addDay(entryDay, 1); while (!OC.isTradingDay(entryDay)); }
+    const usOpen = typeof marketOpen === 'function' && marketOpen('US'); // eslint-disable-line no-undef
+    const [vix, bank, base, us, fx, crude] = await Promise.all([dailySeries('^INDIAVIX', '2y'), dailySeries(ys('BANKNIFTY'), '1y'), dailySeries(ys(und === 'BANKNIFTY' ? 'NIFTY' : und), '1y'), dailySeries('^GSPC', '3mo', usOpen), dailySeries('INR=X', '1y'), dailySeries('BZ=F', '1y')]);
+    const X = { entryOpen: c.open ? D.o[n - 1] : null, entryDay, engine: c.side || null, vix, bank, base, us, fx, crude, isExpDay: !!(root.Paper && Paper.expiries && Paper.expiries(und, entryDay, 1)[0] === entryDay) };
+    const F = OC.stratFeat(D, c.I, bi, X), votes = OC.stratVotes(F, m.cfg || {}), r = OC.ensSide(votes, m.ens, F);
+    r.adopted = !!m.ens.adopted; r.votes = votes; r.F = { vix: F.vix, vixPct: F.vixPct, gapAtr: F.gapAtr, usDay: F.usDay }; r.missing = [!vix && 'India VIX', !us && 'S&P 500', !fx && 'USDINR', !crude && 'Brent'].filter(Boolean);
+    return r;
   };
 
   // tuned parameters: cached copy first (instant), then refreshed from GitHub (same pattern as morning.js; CSP already allows raw.githubusercontent.com)

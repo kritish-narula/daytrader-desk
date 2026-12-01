@@ -120,14 +120,107 @@ t('disabled index / stock book: NO TRADE reason and card note carry the measured
   const g = OC.stockGate('long', { stocks: { enabled: false, why: 'no edge x' } }); assert.ok(!g.ok && g.why === 'no edge x');
 });
 
+// ---- multiple strategies + k-of-N vote (www/optchain.js, shared by the research and the app)
+global.NSE_HOLIDAYS = P.HOLIDAYS; // OC.isTradingDay in Node
+const baseF = () => ({ c: 100, e20: 99, e50: 97, adx: 25, atr: 2, donHi: 101, donLo: 95, rsi2: 50, pctB: 0.6, gapAtr: null, vix: 14, vixChg: 0, vixPct: 50, dow: 3, isExpDay: false, rsZ: 0, usZ: 0, fxZ: 0, crZ: 0, engine: null });
+t('strategies: trend (EMA20/50 + ADX) and Donchian-20 breakout', () => {
+  const F = baseF(); assert.strictEqual(OC.stratVotes(F).trend, 'CE');
+  assert.strictEqual(OC.stratVotes(Object.assign(F, { adx: 15 })).trend, null, 'ADX ≤ 20 → no trend vote');
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { c: 94, e20: 96, e50: 98 })).trend, 'PE');
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { c: 102 })).donch, 'CE'); assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { c: 94 })).donch, 'PE'); assert.strictEqual(OC.stratVotes(baseF()).donch, null);
+});
+t('strategies: mean reversion only in a range (ADX < 20); VIX regime; missing inputs abstain', () => {
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { adx: 15, rsi2: 5 })).mr, 'CE'); assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { adx: 15, pctB: 1.2 })).mr, 'PE');
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { adx: 30, rsi2: 5 })).mr, null, 'trending → no fade');
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { vixPct: 40, vixChg: 0.08 })).vol, 'PE', 'low VIX that jumps → puts');
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { vixPct: 85, vixChg: -0.07 })).vol, 'CE', 'fear receding → calls');
+  const miss = OC.stratVotes({ c: 100 }); for (const s of OC.STRATS) assert.strictEqual(miss[s], null, s + ' must abstain without data');
+});
+t('strategies: gap follow / fade, weekday table, bank RS, US overnight, USDINR + Brent', () => {
+  const F = Object.assign(baseF(), { gapAtr: 0.5 });
+  assert.strictEqual(OC.stratVotes(F, { gap: { mode: 'cont', thr: 0.25 } }).gap, 'CE'); assert.strictEqual(OC.stratVotes(F, { gap: { mode: 'fade', thr: 0.25 } }).gap, 'PE'); assert.strictEqual(OC.stratVotes(F, { gap: { mode: 'cont', thr: 0.6 } }).gap, null);
+  assert.strictEqual(OC.stratVotes(baseF(), { dow: { d3: 'PE' } }).dow, 'PE'); assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { isExpDay: true }), { dow: { xd: 'CE', d3: 'PE' } }).dow, 'CE'); assert.strictEqual(OC.stratVotes(baseF(), {}).dow, null);
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { rsZ: 1.4 })).rs, 'CE'); assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { usZ: -1.5 })).us, 'PE');
+  assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { fxZ: 1.5, crZ: 1.2 })).macro, 'PE', 'rupee weak + crude up'); assert.strictEqual(OC.stratVotes(Object.assign(baseF(), { fxZ: 1.5, crZ: -1.2 })).macro, null, 'cancel');
+});
+t('features: Donchian excludes the signal bar, RSI(2) in range, US close strictly before the entry day (no look-ahead)', () => {
+  const n = 120, day = []; let d = '2026-03-02'; while (day.length < n) { if (P.isTradingDay(d)) day.push(d); d = P.addDays(d, 1); }
+  const c = day.map((_, k) => 100 + k * 0.1 + (k % 2 ? 0.5 : -0.5)), D = { o: c.slice(), v: c.map(() => 1e5), h: c.map(x => x + 0.3), l: c.map(x => x - 0.3), c, day }, I = require('../www/engine.js').indicators(D), i = n - 2;
+  const us = { day: day.slice(), c: day.map((_, k) => 5000 * (1 + 0.001 * Math.sin(k))) }; us.c[n - 1] = us.c[n - 2] * 1.2; // a huge move ON the entry day must not be seen
+  const F = OC.stratFeat(D, I, i, { entryOpen: c[i] + 1, entryDay: day[i + 1], us });
+  near(F.donHi, Math.max(...D.h.slice(i - 20, i)), 1e-9); assert.ok(F.rsi2 >= 0 && F.rsi2 <= 100); assert.strictEqual(F.usDay, day[i]); assert.ok(Math.abs(F.usZ) < 5, 'entry-day US move ignored');
+  near(F.gapAtr, 1 / I.atr[i], 1e-9); assert.strictEqual(OC.idxAt(us, day[5]), 5); assert.strictEqual(OC.idxAt(us, day[5], true), 4); assert.strictEqual(OC.idxAt(us, '2000-01-01'), -1);
+});
+t('ensemble: k-of-N with majority, ties, VIX veto, missing VIX, no members', () => {
+  const v = { engine: 'CE', trend: 'CE', donch: 'PE', mr: null, gap: 'CE' }, E1 = { members: ['engine', 'trend', 'donch', 'mr', 'gap'], k: 3, vixVeto: 100 };
+  let r = OC.ensSide(v, E1, { vixPct: 50 }); assert.strictEqual(r.side, 'CE'); assert.strictEqual(r.k, 3); assert.deepStrictEqual(r.agree, ['engine', 'trend', 'gap']); assert.deepStrictEqual(r.pe, ['donch']);
+  r = OC.ensSide(v, Object.assign({}, E1, { k: 4 }), {}); assert.strictEqual(r.side, null); assert.ok(/Only 3 of 5/.test(r.why));
+  r = OC.ensSide({ engine: 'CE', donch: 'PE' }, Object.assign({}, E1, { k: 1 }), {}); assert.strictEqual(r.side, null, 'tie'); assert.ok(/split/.test(r.why));
+  r = OC.ensSide(v, Object.assign({}, E1, { vixVeto: 80 }), { vixPct: 90 }); assert.strictEqual(r.side, null); assert.ok(/percentile/.test(r.why));
+  r = OC.ensSide(v, Object.assign({}, E1, { vixVeto: 80 }), {}); assert.strictEqual(r.side, null, 'veto needs VIX'); assert.ok(/VIX unavailable/.test(r.why));
+  r = OC.ensSide(v, { members: [], k: 1 }, {}); assert.strictEqual(r.side, null); assert.strictEqual(r.n, 0);
+  const h = OC.ensHTML(Object.assign(OC.ensSide(v, E1, {}), { adopted: true })); assert.ok(/3 of 5 strategies agree on CALL/.test(h) && /EMA20\/50/.test(h) && /against: Donchian/.test(h), h);
+  assert.ok(/info only/.test(OC.ensHTML(Object.assign(OC.ensSide(v, E1, {}), { adopted: false }))));
+});
+t('params: adopted vote merges into tunedFor (enabled, its exits, its stats); index entry untouched for old builds', () => {
+  const Pm = { index: { BANKNIFTY: { enabled: false, why: 'no edge', hold: 2, sl: 0.3, thr: 70, stats: { test: { n: 60, avgR: -0.04 } } }, NIFTY: { enabled: true, gapAgainst: 0.2, stats: {} } },
+    multi: { index: { BANKNIFTY: { ens: { adopted: true, members: ['trend', 'gap'], k: 2, exit: { hold: 1, expNext: true }, stats: { test: { n: 50, hit: 50, avgR: 0.2, expPct: 9 }, from: 'a', to: 'b' } } }, NIFTY: { ens: { adopted: false, members: ['gap'], k: 1 } } } } };
+  const t1 = OC.tunedFor('BANKNIFTY', Pm); assert.strictEqual(t1.enabled, true); assert.strictEqual(t1.hold, 1); assert.strictEqual(t1.sl, undefined, 'engine exit keys replaced by the vote\'s'); assert.strictEqual(t1.thr, 70, 'engine entry keys kept for the engine vote');
+  assert.strictEqual(Pm.index.BANKNIFTY.enabled, false); assert.strictEqual(Pm.index.BANKNIFTY.hold, 2); assert.strictEqual(OC.tunedFor('NIFTY', Pm), Pm.index.NIFTY);
+  assert.ok(/2-of-2 strategy vote adopted/.test(OC.tuneText(OC.tuneInfo(t1)))); assert.strictEqual(OC.cfgFor(t1).expNext, true);
+});
+t('expiry edge cases: holiday Tuesday shifts NIFTY to Monday, SENSEX Thursday, expNext, 0-DTE never picked, no expired contract', () => {
+  assert.strictEqual(P.expiries('NIFTY', '2026-03-27', 1)[0], '2026-03-30', '31-Mar-2026 (Tue) is a holiday'); assert.strictEqual(P.expiries('NIFTY', '2026-11-20', 1)[0], '2026-11-23', '24-Nov-2026 holiday');
+  assert.strictEqual(P.dow(P.expiries('SENSEX', '2026-11-30', 1)[0]), 4);
+  const L = ['2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15'], now = Date.parse('2026-12-01T10:00:00+05:30');
+  assert.strictEqual(OC.pickExpiry(L, 'swing', now), '2026-12-08', 'today (0 DTE) and expired skipped; ≥4 sessions');
+  assert.strictEqual(OC.pickExpiry(L, 'swing', now, Object.assign(OC.cfgFor(null), { expNext: true })), '2026-12-15');
+  assert.strictEqual(OC.tradingDaysLeft('2026-12-01', now), 1);
+  const S2 = S.expiryOf({ und: 'NIFTY', extra: new Set() }, '2026-06-04', 1, true); assert.strictEqual(S2, '2026-06-16', 'research expNext = the weekly after');
+});
+const o0 = () => ({ sym: 'NIFTY', side: 'CE', ce: 72, pe: 28, hzKey: 'swing', open: true, late: false, L: { entry: 24100, stop: 23900, t1: 24300, t2: 24500 }, why: [], hzLabel: 'Swing' }), now0 = Date.parse('2026-11-25T10:00:00+05:30');
+t('buildCall edge cases: 0 DTE / expired → no trade; stale quotes while open → no trade; closed market → plan allowed', () => {
+  assert.ok(/0 DTE/.test(OC.buildCall(o0(), mkChain(), { now: Date.parse('2026-12-01T10:00:00+05:30') }).notrade || ''));
+  assert.ok(/expired/.test(OC.buildCall(o0(), mkChain(), { now: Date.parse('2026-12-02T10:00:00+05:30') }).notrade || ''));
+  const ch = mkChain(); ch.ts = now0 - 15 * 60e3; assert.ok(/stale/.test(OC.buildCall(o0(), ch, { now: now0 }).notrade || ''), 'NSE timestamp 15 min old');
+  ch.liveAt = now0 - 30e3; const fr = OC.buildCall(o0(), ch, { now: now0 }); assert.ok(!/stale/.test(fr.notrade || ''), 'fresh mStock overlay wins: ' + fr.notrade);
+  const c2 = mkChain(); c2.ts = now0 - 15 * 60e3; assert.ok(!/stale/.test(OC.buildCall(Object.assign(o0(), { open: false }), c2, { now: now0 }).notrade || ''), 'market closed: last quotes are fine for a plan');
+});
+t('buildCall: strikes with no bid are never recommended (also not as the spread\'s sell leg); unknown lot warns', () => {
+  const ch = mkChain(), a = OC.buildCall(o0(), mkChain(), { now: now0 }); for (const r of ch.rows) if (Math.abs(r.k - a.k) <= 100) r.ce.bid = 0;
+  const b = OC.buildCall(o0(), ch, { now: now0 }); assert.ok(b.notrade || Math.abs(b.k - a.k) > 100, 'picked ' + b.k); if (!b.notrade) assert.ok(ch.rows.find(r => r.k === b.k).ce.bid > 0);
+  const c3 = mkChain(); c3.lot = 0; assert.ok(OC.buildCall(o0(), c3, { now: now0 }).warn.some(w => /Lot size unknown/.test(w)));
+  const c4 = mkChain(); for (const r of c4.rows) if (r.k > 24300) r.ce.bid = 0; const sp = OC.buildCall(o0(), c4, { now: now0, tune: { ivSpread: 0 }, vixPct: 90, cfg: OC.cfgFor(null) });
+  if (sp.spread) assert.ok(c4.rows.find(r => r.k === sp.spread.sellK).ce.bid > 0, 'sell leg needs a bid');
+});
+t('missing VIX: a tuned VIX filter blocks instead of passing silently; strike grid per index', () => {
+  const f = { price: 100, e20: 98, e50: 95, e200: 90, adx: 30, vix: NaN, vixPct: NaN, gapPct: 0, dow: 3, ret1: 0, sig20: 0.01 };
+  assert.ok(/VIX/.test(OC.filterSignal('CE', { vixPctMax: 90 }, f) || '')); assert.strictEqual(OC.filterSignal('CE', { gapAgainst: 0.2 }, f), null);
+  assert.strictEqual(OC.roundStrike('NIFTY', 24137), 24150); assert.strictEqual(OC.roundStrike('BANKNIFTY', 52049), 52000); assert.strictEqual(OC.roundStrike('SENSEX', 80151), 80200); assert.strictEqual(OC.roundStrike('MIDCPNIFTY', 13012), 13000);
+  const M = market(() => 24000); for (const n of [1, 0, -1]) assert.strictEqual(S.pickStrike(M, SIM, 24037, 'PE', { mode: 'steps', n }, '2026-06-02', '2026-06-09', 5) % 50, 0);
+});
+t('simOption: R-multiple target = premium + v × stop distance; written as a premium multiple for the app', () => {
+  const M = market(k => 24000 * (1 + 0.02 * k)), c = cfg(); c.exit.tgt = { kind: 'R', v: 1 }; c.exit.sl = 0.4; c.exit.stopU = null; c.exit.hold = 5;
+  const r = S.simOption(M, SIM, 5, 'CE', c); assert.ok(r && /target/.test(r.why), JSON.stringify(r));
+  const R = require('./fno_research.js'); assert.deepStrictEqual(R.tgtOut({ tgt: { kind: 'R', v: 1.5 }, sl: 0.4 }), { kind: 'prem', v: 0.6 });
+});
+
 // ---- end-to-end: stub fetch, quick run, schema of the outputs
 t('fno_research.js end-to-end on stub data writes fno_params.json + fno_report.txt', () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'fno-')), r = cp.spawnSync(process.execPath, ['-r', path.join(__dirname, 'fno_stub.js'), path.join(__dirname, 'fno_research.js'), '--quick', '--out', out], { env: Object.assign({}, process.env, { FNO_CACHE: path.join(out, 'cache') }), encoding: 'utf8', timeout: 240000 });
   assert.strictEqual(r.status, 0, r.stderr.slice(-800)); const j = JSON.parse(fs.readFileSync(path.join(out, 'fno_params.json'), 'utf8')), rep = fs.readFileSync(path.join(out, 'fno_report.txt'), 'utf8');
   assert.ok(j.generatedAt && j.index && j.oos); for (const u of ['NIFTY', 'BANKNIFTY', 'SENSEX']) { const p = j.index[u]; assert.ok(p && typeof p.enabled === 'boolean' && p.stats && p.stats.test && p.stats.test.n >= 0, u); assert.ok(j.oos[u]); }
   assert.ok(j.stocks && j.stocks.signal && j.stocks.exit && typeof j.stocks.enabled === 'boolean');
-  for (const h of ['A. DIRECTION SIGNAL', 'B. COORDINATE SEARCH', 'C. OUT-OF-SAMPLE GATE', 'D. RESULT', 'E. ROBUSTNESS', 'STOCK FUTURES', 'SUMMARY']) assert.ok(rep.includes(h), 'report section ' + h);
+  for (const h of ['A. DIRECTION SIGNAL', 'B. COORDINATE SEARCH', 'C. OUT-OF-SAMPLE GATE', 'D. RESULT', 'E. ROBUSTNESS', 'F. INDEPENDENT STRATEGIES', 'G. ENSEMBLE VOTE', 'signal correlation', 'FAMILY VOTE', 'STOCK FUTURES', 'SUMMARY']) assert.ok(rep.includes(h), 'report section ' + h);
   // only parameters that beat the default OOS are written: every written key is a known tunable
-  const known = new Set(['enabled', 'why', 'sim', 'stats', 'mix', 'thr', 'trend', 'vixPctMax', 'vixMax', 'vixMin', 'gapAgainst', 'gapWith', 'dowSkip', 'bigSkip', 'strike', 'minDays', 'hold', 'sl', 'stopU', 'tgt', 'trail', 'ivSpread']); for (const u in j.index) for (const k in j.index[u]) assert.ok(known.has(k), 'unknown key ' + k);
+  // multi-strategy section: every strategy measured per index, vote decision with its checks, app merge works on the real file
+  assert.ok(j.version >= 2 && j.multi && j.multi.index && Array.isArray(j.multi.strategies));
+  for (const u of ['NIFTY', 'BANKNIFTY', 'SENSEX']) { const m = j.multi.index[u]; assert.ok(m, u + ' multi');
+    for (const s of OC.STRATS) { const x = m.strats[s]; assert.ok(x && x.train && x.test && typeof x.elig === 'boolean' && x.folds.length === 2 && 'IV ×1.25' in x.stress, u + ' ' + s); }
+    assert.strictEqual(m.corr.m.length, OC.STRATS.length); assert.ok(typeof m.ens.adopted === 'boolean' && Array.isArray(m.ens.members)); for (const s of m.ens.members) assert.ok(m.strats[s].elig && m.strats[s].train.avgR > 0, 'member needs a TRAIN edge');
+    if (m.ens.adopted) { assert.ok(m.ens.checks.every(c => c.ok)); for (const k in m.ens.exit) assert.ok(OC.EXIT_KEYS.includes(k), k); const tp = OC.tunedFor(u, j); assert.ok(tp.enabled && tp.ens && tp.stats === m.ens.stats); }
+    else if (m.ens.k) assert.ok(m.ens.checks.some(c => !c.ok) && /Not adopted/.test(m.ens.why)); }
+  assert.ok(j.multi.stocks && typeof j.multi.stocks.adopted === 'boolean');
+  const known = new Set(['enabled', 'why', 'sim', 'stats', 'mix', 'thr', 'trend', 'vixPctMax', 'vixMax', 'vixMin', 'gapAgainst', 'gapWith', 'dowSkip', 'bigSkip', 'strike', 'minDays', 'expNext', 'hold', 'sl', 'stopU', 'tgt', 'trail', 'ivSpread']); for (const u in j.index) for (const k in j.index[u]) assert.ok(known.has(k), 'unknown key ' + k);
 });
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
