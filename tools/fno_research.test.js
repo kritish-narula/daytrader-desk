@@ -109,8 +109,9 @@ t('buildCall: no tuned params → identical call; tuned strike / SL / target / s
 t('gate: indices switch OFF when default and adopted are negative and every stress row is negative; stay ON when any is positive or n is small', () => {
   const R = require('./fno_research.js'), ci = [-0.3, 0.1];
   assert.strictEqual(R.indexEnabled({ n: 77, avgR: -0.12 }, { avgR: -0.18 }, true, ci), false, 'BANKNIFTY case');
-  assert.strictEqual(R.indexEnabled({ n: 77, avgR: -0.12 }, { avgR: -0.18 }, false, ci), true, 'a stress row is positive → keep');
-  assert.strictEqual(R.indexEnabled({ n: 77, avgR: -0.05 }, { avgR: 0.1 }, true, ci), true, 'default positive → keep');
+  assert.strictEqual(R.indexEnabled({ n: 77, avgR: -0.12 }, { avgR: -0.18 }, false, ci), false, 'negative OOS → off even if one stress row is positive');
+  assert.strictEqual(R.indexEnabled({ n: 77, avgR: -0.05 }, { avgR: 0.1 }, true, ci), false, 'adopted negative → off');
+  assert.strictEqual(R.indexEnabled({ n: 77, avgR: 0.05 }, { avgR: -0.1 }, false, ci), true, 'positive OOS → on');
   assert.strictEqual(R.indexEnabled({ n: 20, avgR: -0.3 }, { avgR: -0.3 }, true, ci), true, 'too few trades → keep');
   assert.strictEqual(R.indexEnabled({ n: 60, avgR: -0.2 }, { avgR: 0.3 }, false, [-0.4, 0.0]), false, 'clear loss');
 });

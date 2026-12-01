@@ -211,7 +211,8 @@ function indexParams(und, cfg, sel, ev, M, fin) {
   return o;
 }
 // calls are switched off when the adopted rules lose clearly, or when default AND adopted are negative out-of-sample and negative in every IV/slippage stress row
-function indexEnabled(sf, sd, allNeg, ci) { return !((sf.n >= 25 && sf.avgR < -0.10 && ci[1] < 0.05) || (sf.n >= 25 && sf.avgR < 0 && sd.avgR < 0 && allNeg)); }
+// calls stay ON only with a positive out-of-sample result: a book that loses (or merely breaks even) after costs is switched off
+function indexEnabled(sf, sd, allNeg, ci) { return !((sf.n >= 25 && sf.avgR <= 0) || (sf.n >= 25 && sf.avgR < -0.10 && ci[1] < 0.05) || (sf.n >= 25 && sf.avgR < 0 && sd.avgR < 0 && allNeg)); }
 function runIndex(und, M, L) {
   const sim = { ivm: S.IDX[und].mult }, ev = makeEval(M, sim), T = M.T;
   L.push('', '='.repeat(118), `${und}  (${S.IDX[und].y})   data ${M.D.day[M.a]} → ${M.D.day[M.b]}  ·  TRAIN ${M.D.day[M.a]} → ${M.D.day[M.split - 1]} (${M.split - M.a} sessions)  ·  TEST ${M.splitDay} → ${M.D.day[M.b]} (${M.b - M.split} sessions)  ·  lot ${M.lot}  ·  IV = ${M.vixSrc} × ${sim.ivm} + put skew`, '='.repeat(118));
