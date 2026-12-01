@@ -96,7 +96,7 @@
     const trendUp = e50 && e200 && px > e50 && e50 > e200, trendDown = e50 && e200 && px < e200 && e50 < e200;
     const bearPat = (q.chartPats || []).find(p => p.b < 0 && p.status !== 'forming'), bullSet = (q.setups || []).find(x => x.b > 0 && x.q >= 70);
     const news = ctx.news && ctx.news.n >= 2 ? ctx.news.s : 0, mS = m.score ?? 50, lS = l.score ?? 50, sS = s.score ?? 50;
-    const why = [], add = t => why.push(t);
+    const why = [], add = t => why.push(String(t).replace(/([₹$])(\d{4,})(\.\d+)?/g, (m, c, a, b) => c + Number(a).toLocaleString(c === '₹' ? 'en-IN' : 'en-US') + (b || '')));
     let act = 'HOLD', tone = 'neutral', sellQty = 0, addQty = 0, conf = 'medium';
 
     if (prev && px <= prev) { act = 'SELL'; tone = 'bad'; sellQty = h.qty; stop = rnd(prev, tick); add(`Price ${cur}${px.toFixed(2)} broke the ${h.stop ? 'stop you set' : 'trailing stop'} ${cur}${stop}.`); conf = 'high'; }
