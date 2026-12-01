@@ -1,19 +1,19 @@
 {
- "v": 38,
- "date": "2026-11-29",
+ "v": 39,
+ "date": "2026-12-01",
  "labels": {
   "swing: EMA # above EMA #": "EMA 9 above EMA 21",
-  "swing: RSI # in bullish zone": "RSI 61 in bullish zone",
-  "swing: Volume # average on an up day": "Volume 0.9× average on an up day",
+  "swing: RSI # in bullish zone": "RSI 57 in bullish zone",
+  "swing: Volume # average on an up day": "Volume 0.4× average on an up day",
   "swing: Closed above #-day high": "Closed above 20-day high",
   "swing: Above # EMA (trend support)": "Above 50 EMA (trend support)",
   "short: # EMA above # EMA": "20 EMA above 50 EMA",
   "short: Price above # EMA": "Price above 50 EMA",
-  "short: ADX #: strong uptrend": "ADX 26: strong uptrend",
+  "short: ADX #: strong uptrend": "ADX 29: strong uptrend",
   "short: MACD above signal": "MACD above signal",
   "short: RSI supports trend": "RSI supports trend",
-  "short: # in # month": "+17.5% in 1 month",
-  "short: +# in # month": "+-8.9% in 1 month",
+  "short: # in # month": "+2.0% in 1 month",
+  "short: +# in # month": "+-6.0% in 1 month",
   "short: #-day breakout": "20-day breakout",
   "short: Active bullish setup (SMC / VCP / trend)": "Active bullish setup (SMC / VCP / trend)"
  },
@@ -42,260 +42,260 @@
    {
     "lo": 0,
     "hi": 30,
-    "n": 2490,
-    "p": 0.314,
-    "ret": 1.1,
-    "up": 0.56
+    "n": 2495,
+    "p": 0.29,
+    "ret": 0.83,
+    "up": 0.543
    },
    {
     "lo": 30,
     "hi": 42,
-    "n": 2325,
-    "p": 0.292,
-    "ret": 0.72,
-    "up": 0.523
+    "n": 2381,
+    "p": 0.297,
+    "ret": 0.81,
+    "up": 0.55
    },
    {
     "lo": 42,
     "hi": 50,
-    "n": 1838,
-    "p": 0.306,
-    "ret": 0.79,
-    "up": 0.534
+    "n": 1867,
+    "p": 0.299,
+    "ret": 0.66,
+    "up": 0.527
    },
    {
     "lo": 50,
     "hi": 58,
-    "n": 2663,
-    "p": 0.284,
-    "ret": 0.65,
-    "up": 0.526
+    "n": 2653,
+    "p": 0.301,
+    "ret": 0.83,
+    "up": 0.556
    },
    {
     "lo": 58,
     "hi": 64,
-    "n": 891,
-    "p": 0.287,
-    "ret": 0.26,
-    "up": 0.489
+    "n": 841,
+    "p": 0.331,
+    "ret": 0.91,
+    "up": 0.57
    },
    {
     "lo": 64,
     "hi": 70,
-    "n": 1817,
-    "p": 0.311,
-    "ret": 0.85,
-    "up": 0.556
+    "n": 1826,
+    "p": 0.323,
+    "ret": 1.06,
+    "up": 0.56
    },
    {
     "lo": 70,
     "hi": 80,
-    "n": 4354,
-    "p": 0.288,
-    "ret": 0.71,
-    "up": 0.551
+    "n": 4340,
+    "p": 0.294,
+    "ret": 0.92,
+    "up": 0.556
    },
    {
     "lo": 80,
     "hi": 101,
-    "n": 1779,
-    "p": 0.265,
-    "ret": 0.47,
-    "up": 0.533
+    "n": 1754,
+    "p": 0.272,
+    "ret": 0.67,
+    "up": 0.543
    }
   ],
   "short": [
    {
     "lo": 0,
     "hi": 30,
-    "n": 2125,
-    "p": 0.341,
-    "ret": 2.08,
-    "up": 0.584
+    "n": 2177,
+    "p": 0.339,
+    "ret": 2.2,
+    "up": 0.577
    },
    {
     "lo": 30,
     "hi": 42,
-    "n": 1932,
-    "p": 0.345,
-    "ret": 2.29,
-    "up": 0.561
+    "n": 1981,
+    "p": 0.354,
+    "ret": 2.42,
+    "up": 0.579
    },
    {
     "lo": 42,
     "hi": 50,
-    "n": 2601,
-    "p": 0.355,
-    "ret": 2.41,
-    "up": 0.573
+    "n": 2523,
+    "p": 0.351,
+    "ret": 2.51,
+    "up": 0.579
    },
    {
     "lo": 50,
     "hi": 58,
-    "n": 5365,
-    "p": 0.32,
-    "ret": 1.82,
-    "up": 0.555
+    "n": 5347,
+    "p": 0.328,
+    "ret": 1.94,
+    "up": 0.57
    },
    {
     "lo": 58,
     "hi": 64,
-    "n": 1109,
-    "p": 0.332,
-    "ret": 2.08,
-    "up": 0.569
+    "n": 1150,
+    "p": 0.34,
+    "ret": 2.49,
+    "up": 0.59
    },
    {
     "lo": 64,
     "hi": 70,
-    "n": 1404,
-    "p": 0.335,
-    "ret": 2.45,
-    "up": 0.575
+    "n": 1386,
+    "p": 0.313,
+    "ret": 2.25,
+    "up": 0.571
    },
    {
     "lo": 70,
     "hi": 80,
-    "n": 2059,
-    "p": 0.324,
-    "ret": 2.56,
-    "up": 0.58
+    "n": 2056,
+    "p": 0.341,
+    "ret": 2.74,
+    "up": 0.586
    },
    {
     "lo": 80,
     "hi": 101,
-    "n": 1165,
-    "p": 0.362,
-    "ret": 2.93,
-    "up": 0.607
+    "n": 1140,
+    "p": 0.371,
+    "ret": 3.16,
+    "up": 0.617
    }
   ],
   "medium": [
    {
     "lo": 0,
     "hi": 30,
-    "n": 1009,
-    "p": 0.472,
-    "ret": 8.71,
-    "up": 0.69
+    "n": 1007,
+    "p": 0.47,
+    "ret": 8.47,
+    "up": 0.687
    },
    {
     "lo": 30,
     "hi": 42,
-    "n": 1262,
-    "p": 0.409,
-    "ret": 5.46,
-    "up": 0.65
+    "n": 1290,
+    "p": 0.412,
+    "ret": 5.13,
+    "up": 0.64
    },
    {
     "lo": 42,
     "hi": 50,
-    "n": 2222,
-    "p": 0.416,
-    "ret": 6.12,
-    "up": 0.586
+    "n": 2249,
+    "p": 0.428,
+    "ret": 6.26,
+    "up": 0.599
    },
    {
     "lo": 50,
     "hi": 58,
-    "n": 3732,
-    "p": 0.483,
-    "ret": 9.01,
-    "up": 0.629
+    "n": 3709,
+    "p": 0.479,
+    "ret": 9.03,
+    "up": 0.624
    },
    {
     "lo": 58,
     "hi": 64,
-    "n": 1591,
-    "p": 0.473,
-    "ret": 9.56,
-    "up": 0.653
+    "n": 1608,
+    "p": 0.478,
+    "ret": 9.38,
+    "up": 0.66
    },
    {
     "lo": 64,
     "hi": 70,
-    "n": 1542,
-    "p": 0.435,
-    "ret": 7.97,
-    "up": 0.611
+    "n": 1523,
+    "p": 0.425,
+    "ret": 7.92,
+    "up": 0.599
    },
    {
     "lo": 70,
     "hi": 80,
-    "n": 2197,
-    "p": 0.404,
-    "ret": 7.8,
-    "up": 0.592
+    "n": 2166,
+    "p": 0.412,
+    "ret": 7.75,
+    "up": 0.588
    },
    {
     "lo": 80,
     "hi": 101,
-    "n": 2365,
-    "p": 0.521,
-    "ret": 16.08,
-    "up": 0.667
+    "n": 2368,
+    "p": 0.531,
+    "ret": 16.07,
+    "up": 0.673
    }
   ]
  },
  "setups": {
-  "Rally into 20 EMA in downtrend": [
-   1365,
-   18,
-   3.55,
+  "Double top": [
+   432,
+   41,
+   1.02,
    0
   ],
-  "Double top": [
-   433,
-   42,
-   1.03,
+  "Rally into 20 EMA in downtrend": [
+   1372,
+   17,
+   3.49,
    0
   ],
   "Bear flag": [
-   657,
+   655,
    8,
    4.4,
    0
   ],
   "SMC: Retest of bearish fair value gap": [
-   1589,
-   30,
-   2.29,
+   1601,
+   29,
+   2.28,
    0
   ],
   "SMC: Change of character (bullish)": [
-   752,
+   746,
    39,
    1.86,
    1
   ],
   "Bull flag": [
-   822,
+   820,
    23,
    4.19,
    1
   ],
   "SMC: Break of structure (bullish)": [
-   707,
+   713,
    35,
    1.83,
    0
   ],
   "SMC: Retest of bullish fair value gap": [
-   1878,
+   1902,
    39,
-   2.16,
+   2.17,
    1
   ],
   "Pocket pivot": [
-   1155,
-   35,
+   1159,
+   34,
    2,
    1
   ],
   "Pullback to 20 EMA in uptrend": [
-   2545,
+   2542,
    26,
-   4.01,
+   4.09,
    1
   ],
   "Double bottom": [
@@ -305,37 +305,37 @@
    1
   ],
   "Clean volume breakout": [
-   506,
+   521,
    36,
    2,
    0
   ],
   "SMC: Change of character (bearish)": [
-   706,
-   25,
+   710,
+   24,
    1.86,
    0
   ],
   "SMC: Liquidity sweep below lows": [
-   1048,
+   1028,
    35,
-   2.67,
+   2.66,
    1
   ],
   "SMC: Break of structure (bearish)": [
-   685,
-   22,
+   680,
+   21,
    1.87,
    0
   ],
   "SMC: Liquidity sweep above highs": [
-   1146,
+   1153,
    27,
-   2.78,
-   0
+   2.79,
+   1
   ],
   "Gap-down and go": [
-   155,
+   154,
    28,
    2,
    0
@@ -347,27 +347,27 @@
    0
   ],
   "Gap-up and go": [
-   160,
+   161,
    43,
    2,
    1
   ],
   "Inverse head & shoulders": [
    60,
-   62,
-   2.28,
+   65,
+   2.33,
    1
   ],
   "Ascending triangle": [
-   58,
+   57,
    40,
    2.28,
    1
   ],
   "Oversold dip in long-term uptrend": [
-   75,
+   76,
    32,
-   3.23,
+   3.16,
    1
   ],
   "Head & shoulders": [
@@ -383,70 +383,39 @@
    0
   ],
   "VCP (volatility contraction) forming": [
-   202,
+   194,
    22,
-   4.1,
-   0
+   4.03,
+   1
   ]
  },
  "metrics": {
   "swing": {
-   "train": -0.0196,
-   "trainNew": -0.0168,
-   "test": -0.0143,
-   "testNew": -0.0124,
+   "train": -0.0029,
+   "trainNew": -0.0013,
+   "test": 0.013,
+   "testNew": 0.0119,
    "adopted": false,
    "n": 18157
   },
   "short": {
-   "train": -0.0327,
-   "trainNew": -0.026,
-   "test": 0.0377,
-   "testNew": 0.0371,
+   "train": -0.0287,
+   "trainNew": -0.0226,
+   "test": 0.0402,
+   "testNew": 0.0356,
    "adopted": false,
    "n": 17760
   },
   "medium": {
-   "train": 0.0281,
-   "trainNew": 0.0316,
-   "test": 0.0646,
-   "testNew": 0.0582,
+   "train": 0.0338,
+   "trainNew": 0.0382,
+   "test": 0.066,
+   "testNew": 0.0586,
    "adopted": false,
    "n": 15920
   }
  },
  "history": [
-  {
-   "v": 7,
-   "date": "2026-11-24",
-   "samples": 51917,
-   "metrics": {
-    "swing": {
-     "train": -0.0187,
-     "trainNew": -0.0156,
-     "test": -0.0133,
-     "testNew": -0.0114,
-     "adopted": false,
-     "n": 18160
-    },
-    "short": {
-     "train": -0.0448,
-     "trainNew": -0.0382,
-     "test": 0.0331,
-     "testNew": 0.035,
-     "adopted": false,
-     "n": 17760
-    },
-    "medium": {
-     "train": 0.0271,
-     "trainNew": 0.0306,
-     "test": 0.062,
-     "testNew": 0.0556,
-     "adopted": false,
-     "n": 15997
-    }
-   }
-  },
   {
    "v": 8,
    "date": "2026-11-24",
@@ -1217,6 +1186,37 @@
      "trainNew": 0.0316,
      "test": 0.0646,
      "testNew": 0.0582,
+     "adopted": false,
+     "n": 15920
+    }
+   }
+  },
+  {
+   "v": 39,
+   "date": "2026-12-01",
+   "samples": 51837,
+   "metrics": {
+    "swing": {
+     "train": -0.0029,
+     "trainNew": -0.0013,
+     "test": 0.013,
+     "testNew": 0.0119,
+     "adopted": false,
+     "n": 18157
+    },
+    "short": {
+     "train": -0.0287,
+     "trainNew": -0.0226,
+     "test": 0.0402,
+     "testNew": 0.0356,
+     "adopted": false,
+     "n": 17760
+    },
+    "medium": {
+     "train": 0.0338,
+     "trainNew": 0.0382,
+     "test": 0.066,
+     "testNew": 0.0586,
      "adopted": false,
      "n": 15920
     }
