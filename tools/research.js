@@ -58,6 +58,7 @@ const LAMS = [0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10], BLENDS = [0, 0.25, 0.5, 0.
 const MODEL_PATH = ENV.MODEL_PATH || path.join(__dirname, '../www/model.json'), REPORT = ENV.REPORT_PATH || path.join(__dirname, '../data/research_report.txt');
 const CUTS = [20, 25, 30, 35, 38, 42, 46, 50, 54, 58, 62, 66, 70, 75, 80, 85]; // candidate score cut-offs for thresholds
 // stability variants (see header §8)
+const STAB_P90_MAX = +(process.env.STAB_P90_MAX || 6); // max day-over-day p90 |Δscore| (points) for any adopted learned score
 const IC_TOL = ENV.STAB_IC_TOL != null ? +ENV.STAB_IC_TOL : 0.9, TOP_TOL = ENV.STAB_TOP_TOL != null ? +ENV.STAB_TOP_TOL : 0.10;
 const SINGLE = ['ret1', 'clv', 'gap1', 'volx']; // single-bar features; their multi-day versions (ret5, clv5, gapAvg20, volx5) stay
 const VDEF = {
@@ -509,6 +510,9 @@ async function main() {
             if (!(m.p.top.ac >= b.p.top.ac - TOP_TOL)) why.push(`${f} top < base−${TOP_TOL}`);
           }
           if (!(Rv.F1.em.ic.tAdj >= MIN_T)) why.push(`F1 t < ${MIN_T}`);
+          // HARD stability cap: users must never see a rating jump ~20 points from one day to the next. A jumpier variant is never
+          // adopted, whatever its edge; if nothing passes, the current (smoothed) champion stays.
+          for (const f of ['F1', 'F2']) if (!(Rv[f].st && Rv[f].st.p90 <= STAB_P90_MAX)) why.push(`${f} p90 |Δ| ${Rv[f].st ? Rv[f].st.p90.toFixed(0) : '?'} > ${STAB_P90_MAX}`);
           // engine parity on the smoothed path too: this variant's F2 model, scored at bar n and at bar n−1
           const smp = Rv.F2.te.filter((_, q) => q % Math.max(1, Math.floor(Rv.F2.te.length / 150)) === 0), bad = parity(DS, Rv.F2.fit.L, tg.rule, smp) + parity(DS, Rv.F2.fit.L, tg.rule1, smp, 1);
           parBad += bad; parN += 2 * smp.length; if (bad) why.push(`PARITY ${bad} MISMATCHES`);
