@@ -4,6 +4,7 @@
   const cur = mkt => mkt === 'US' ? '$' : '₹';
   const money = (x, mkt) => { if (x == null || !isFinite(x)) return '–'; const a = Math.abs(x), c = cur(mkt); return (x < 0 ? '−' : '') + c + (mkt === 'IN' && a >= 1e7 ? (a / 1e7).toFixed(2) + ' Cr' : mkt === 'IN' && a >= 1e5 ? (a / 1e5).toFixed(2) + ' L' : a.toLocaleString(mkt === 'IN' ? 'en-IN' : 'en-US', { maximumFractionDigits: a < 100 ? 2 : 0 })); };
   const sgn = x => (x >= 0 ? '+' : '') ;
+  const pS = (x, d) => (x < 0 ? '−' : '+') + Math.abs(x).toFixed(d);
   const cls = x => x > 0 ? 'up' : x < 0 ? 'dn' : '';
   const TONE = { good: 'pf-good', bad: 'pf-bad', warn: 'pf-warn', neutral: 'pf-neu' };
 
@@ -11,7 +12,10 @@
     const seg = S.savedSeg || 'pf';
     $('#view').innerHTML = `<div class="chips pf-seg" id="pfSeg"><button class="chip ${seg === 'pf' ? 'on' : ''}" data-v="pf">💼 Portfolio</button><button class="chip ${seg === 'tr' ? 'on' : ''}" data-v="tr">📈 Trades</button><button class="chip ${seg === 'wl' ? 'on' : ''}" data-v="wl">⭐ Watchlist</button></div><div id="pfBody"></div>`;
     document.querySelectorAll('#pfSeg .chip').forEach(b => b.onclick = () => { S.savedSeg = b.dataset.v; vSaved(); });
-    if (seg === 'wl') { const v = $('#view'), keep = v.innerHTML; vWatch(); v.insertAdjacentHTML('afterbegin', keep.replace('<div id="pfBody"></div>', '')); document.querySelectorAll('#pfSeg .chip').forEach(b => b.onclick = () => { S.savedSeg = b.dataset.v; vSaved(); }); return; }
+    if (seg === 'wl') { const v = $('#view'), keep = v.innerHTML; vWatch(); v.insertAdjacentHTML('afterbegin', keep.replace('<div id="pfBody"></div>', '')); document.querySelectorAll('#pfSeg .chip').forEach(b => b.onclick = () => { S.savedSeg = b.dataset.v; vSaved(); });
+      const em = v.querySelector('.empty'); if (em && /Nothing saved/i.test(em.textContent)) em.outerHTML = '<div class="card pf-empty"><div class="pf-big">⭐</div><b>Your watchlist is empty</b><div class="note">Open any stock from Scanner or search, then tap ☆ at the top of its page. Saved stocks show here with live rating, price and beta, and feed the background alerts.</div><div class="pf-tools"><button class="btn sm" id="wlGo">Find stocks to save</button></div></div>';
+      const g = v.querySelector('#wlGo'); if (g) g.onclick = () => go('scan');
+      return; }
     if (seg === 'tr' && window.vTrades) return vTrades($('#pfBody')); // trades agent hook: 📈 Trades segment
     vPortfolio();
   };
@@ -40,8 +44,8 @@
     const warn = []; for (const [k, v] of Object.entries(s.secW || {})) if (v > 40) warn.push(`${k} is ${v.toFixed(0)}% of the portfolio`);
     if (s.beta > 1.25) warn.push(`high beta ${s.beta.toFixed(2)}: moves ~${(s.beta * 2).toFixed(1)}% when the index moves 2%`);
     return `<div class="card pf-sum"><div class="pf-s1"><div><div class="note">Current value</div><div class="pf-v">${money(s.total, mkt)}</div></div>
-      <div style="text-align:right"><div class="note">Total P&amp;L</div><div class="pf-p ${cls(s.pnl)}">${sgn(s.pnl)}${money(s.pnl, mkt)} <small>(${sgn(s.pnlPct)}${s.pnlPct.toFixed(2)}%)</small></div></div></div>
-      <div class="pf-s2"><span>Today <b class="${cls(s.day)}">${sgn(s.day)}${money(s.day, mkt)} (${sgn(s.dayPct)}${s.dayPct.toFixed(2)}%)</b></span><span>Invested <b>${money(s.cost, mkt)}</b></span><span>${s.n} stocks${s.beta != null ? ` · β ${s.beta.toFixed(2)}` : ''}</span></div>
+      <div style="text-align:right"><div class="note">Total P&amp;L</div><div class="pf-p ${cls(s.pnl)}">${sgn(s.pnl)}${money(s.pnl, mkt)} <small>(${pS(s.pnlPct, 2)}%)</small></div></div></div>
+      <div class="pf-s2"><span>Today <b class="${cls(s.day)}">${sgn(s.day)}${money(s.day, mkt)} (${pS(s.dayPct, 2)}%)</b></span><span>Invested <b>${money(s.cost, mkt)}</b></span><span>${s.n} stocks${s.beta != null ? ` · β ${s.beta.toFixed(2)}` : ''}</span></div>
       ${s.actions ? `<div class="pf-act">⚡ ${s.actions} need${s.actions === 1 ? 's' : ''} action${s.sells ? ` · ${s.sells} to sell/trim` : ''}</div>` : '<div class="pf-ok">✓ No action needed right now</div>'}
       ${warn.length ? `<div class="note wa" style="margin-top:6px">⚠ ${warn.map(esc).join(' · ')}</div>` : ''}
       <div class="note" style="margin-top:6px">${marketOpen(mkt) ? 'Live' : 'Market closed'} · checked ${new Date(s.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div></div>`;
@@ -57,7 +61,7 @@
       if (r.q.err || !r.px) return `<div class="card pf-row" data-id="${h.id}"><div class="pf-h"><b>${esc(h.sym)}</b><span class="mu">${h.qty} × ${c}${h.avg}</span></div><div class="note dn">No price data: ${esc(r.q.err || 'unknown symbol')}. Tap to edit.</div></div>`;
       return `<div class="card pf-row ${open ? 'open' : ''}" data-id="${h.id}">
         <div class="pf-h"><div><b>${esc(h.sym)}</b> <span class="pf-badge ${TONE[x.tone]}">${x.act}${x.sellQty ? ' ' + x.sellQty : x.addQty ? ' +' + x.addQty : ''}</span><div class="mu pf-n">${esc(nameOf(h.sym) || '')}</div></div>
-          <div style="text-align:right"><b>${c}${fmt(r.px)}</b> <span class="${cls(r.q.chg)}">${sgn(r.q.chg)}${(r.q.chg || 0).toFixed(2)}%</span><div class="${cls(pnl)} pf-pl">${sgn(pnl)}${money(pnl, mkt)} (${sgn(pp)}${pp.toFixed(1)}%)</div></div></div>
+          <div style="text-align:right"><b>${c}${fmt(r.px)}</b> <span class="${cls(r.q.chg)}">${pS(r.q.chg || 0, 2)}%</span><div class="${cls(pnl)} pf-pl">${sgn(pnl)}${money(pnl, mkt)} (${pS(pp, 1)}%)</div></div></div>
         <div class="pf-why">${esc(x.why[0])}</div>
         <div class="pf-lv"><span>SL <b class="dn">${c}${fmt(x.stop)}</b></span><span>T1 <b class="up">${c}${fmt(x.t1)}</b></span><span>T2 <b class="up">${c}${fmt(x.t2)}</b></span><span>${h.qty} × ${c}${fmt(h.avg)} · ${r.w.toFixed(1)}%</span></div>
         <div class="pf-when">⏱ ${esc(x.when)}</div>
@@ -188,7 +192,7 @@
   // ---------- Home card ----------
   window.pfCardHTML = () => {
     const s = (store.get('pfSum', {}) || {})[S.mkt]; if (!s || !Portfolio.list(S.mkt).length) return '';
-    return `<div class="card pf-home" id="pfHome"><div class="pf-s1"><div><div class="note">💼 My portfolio</div><b class="pf-v">${money(s.total, S.mkt)}</b></div><div style="text-align:right"><div class="${cls(s.day)}">Today ${sgn(s.day)}${money(s.day, S.mkt)}</div><div class="${cls(s.pnl)}">Total ${sgn(s.pnlPct)}${(s.pnlPct || 0).toFixed(1)}%</div></div></div>
+    return `<div class="card pf-home" id="pfHome"><div class="pf-s1"><div><div class="note">💼 My portfolio</div><b class="pf-v">${money(s.total, S.mkt)}</b></div><div style="text-align:right"><div class="${cls(s.day)}">Today ${sgn(s.day)}${money(s.day, S.mkt)}</div><div class="${cls(s.pnl)}">Total ${pS(s.pnlPct || 0, 1)}%</div></div></div>
       ${s.actions ? `<div class="pf-act">⚡ ${s.actions} need${s.actions === 1 ? 's' : ''} action${s.sells ? ` · ${s.sells} sell/trim` : ''} — tap to see</div>` : ''}</div>`;
   };
   window.bindPfCard = () => { const c = $('#pfHome'); if (c) c.onclick = () => { S.savedSeg = 'pf'; S.pfF = 'Action needed'; go('saved'); }; };

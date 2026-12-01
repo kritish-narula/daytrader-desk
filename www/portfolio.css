@@ -32,3 +32,17 @@
 .pf-mode{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:13px}
 .pf-opts{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
 .pf-home{cursor:pointer}
+/* ---- polish pass 2 ---- */
+#pfF{flex-wrap:wrap;overflow:visible;row-gap:6px}
+.pf-sum{padding:14px}
+.pf-s1 .pf-p{white-space:nowrap}
+.pf-row .pf-h>div:last-child{flex:none;text-align:right}
+.pf-row .pf-h>div:first-child{min-width:0}
+.pf-pl{white-space:nowrap;font-size:13px;font-weight:700}
+.pf-row{padding:13px 14px}
+.pf-lv>span{white-space:nowrap}
+.pf-warn{color:var(--warn-text,#d29922);background:var(--warn-bg,rgba(210,153,34,.16))}
+.pf-neu{color:var(--text2,var(--mu))}
+.pf-empty b{display:block;font-size:17px;margin-bottom:6px}
+.pf-empty .note{max-width:34em;margin-left:auto;margin-right:auto}
+.pf-big{line-height:1}

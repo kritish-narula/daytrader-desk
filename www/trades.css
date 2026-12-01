@@ -27,3 +27,19 @@
 .tr-chk{display:flex!important;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px!important}
 .tr-risk{min-height:18px;margin:2px 0 8px}
 .tr-home .tr-hp{font-size:18px}
+/* ---- polish pass 2 ---- */
+.tr-sum .pf-s1,.tr-home .pf-s1{align-items:flex-start!important}
+.tr-sum .pf-s1>div:last-child .note:first-child{font-weight:600}
+.tr-r1{flex:none;max-width:62%}
+.tr-pnl{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 6px;font-weight:700}
+.tr-pnl>span{white-space:nowrap}
+.tr-pnl .tr-R{flex-basis:100%;text-align:right;font-weight:600;opacity:.9}
+.tr-lv{gap:4px 14px}
+.tr-lv>span{white-space:nowrap}
+.tr-b.wa{color:var(--warn-text,#f7cf7a)}
+.tr-empty{text-align:center;padding:18px 16px;line-height:1.5}
+.tr-j{padding:11px 12px}
+.tr-stats{gap:8px 18px}
+.tr-st b{white-space:nowrap}
+.tr-ltp{font-weight:800}
+.tr-acts .btn{min-height:40px}

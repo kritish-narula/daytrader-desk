@@ -352,3 +352,11 @@ h3 a,h3 .help{padding:9px 13px;margin:-9px 0}
 @media (max-width:370px){.chips button,.chip{font-size:12px;padding:6px 10px}.dq-big{font-size:32px}.lhd .note{text-align:left;flex-basis:100%}}
 .dpage .dc-type button{height:36px;min-width:38px}.dpage .dc-fs{width:40px;height:40px}.dpage .dc-meta{padding-top:6px}
 .ocb{min-height:40px}
+
+/* ======== UI polish pass 2 (paper / portfolio / flows / learn) ======== */
+.ai-t{table-layout:auto}.ai-t th,.ai-t td{white-space:nowrap}.ai-t th:last-child,.ai-t td:last-child{padding-right:2px}
+.ai-hz small,.ai-g small{line-height:1.3}
+.ai-l{grid-template-columns:72px 1fr auto}
+.ai-l b{min-width:0}
+.dh .btn.sm{align-self:flex-start;min-width:44px}
+.dh .t .f{line-height:1.35;margin-top:2px}

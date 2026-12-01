@@ -9,7 +9,7 @@
   const twins = () => store.get('paperLive', {});
   const inr = (x, d = 0) => x == null || !isFinite(x) ? '–' : '₹' + (+x).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
   const sgn = (x, d = 0, pre = '') => x == null || !isFinite(x) ? '–' : `<span class="${x >= 0 ? 'up' : 'dn'}">${x >= 0 ? '+' : '−'}${pre}${Math.abs(x).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}</span>`;
-  const pc = (x, d = 1) => x == null || !isFinite(x) ? '–' : sgn(x, d) + '<span class="mu">%</span>';
+  const pc = (x, d = 1) => x == null || !isFinite(x) ? '–' : `<span class="${x >= 0 ? 'up' : 'dn'}">${x >= 0 ? '+' : '−'}${Math.abs(x).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}%</span>`;
   const stCls = s => ({ Promoted: 'pro', Watch: 'wat', Demoted: 'dem', Benchmark: 'ben' }[s] || 'new');
   const badge = s => `<span class="pp-b ${stCls(s)}">${esc(s || 'New')}</span>`;
   const istNow = () => new Date(Date.now() + 19800e3);

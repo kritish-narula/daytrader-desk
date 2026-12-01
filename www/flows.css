@@ -15,3 +15,14 @@
 .fcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fch{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
 .fcl{display:flex;flex-direction:column;padding:6px 0;border-top:1px solid var(--line);cursor:pointer}.fcl:first-of-type{border:0}.fcn{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fcl b{font-size:14px;font-variant-numeric:tabular-nums}.fcl small{font-size:11px}
 .fcard{padding:12px}
+/* ---- polish pass 2 ---- */
+.fh{flex-wrap:nowrap;align-items:baseline}
+.fh .fn{font-size:14.5px;min-width:0;line-height:1.25}
+.fcnt{flex:none;white-space:nowrap;margin-left:auto;padding-right:4px}
+.fnet{flex:none}
+.fsub>span{white-space:nowrap}
+.fl{width:42px}
+.fgrid b{white-space:nowrap}
+.fcard .fh{margin-bottom:2px}
+.fseg button{min-height:40px}
+.fsort{margin-top:2px}

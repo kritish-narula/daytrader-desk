@@ -28,16 +28,16 @@
   async function vFlows() {
     const v = $('#view'), Fl = F(); Fl.cached();
     const draw = () => { if (S.tab !== 'flows') return; st.sel ? drawSel() : drawList(); };
-    if (!Fl.data.flows) v.innerHTML = '<div class="empty"><span class="spin"></span> Loading money flow…</div>';
+    if (!Fl.data.flows) v.innerHTML = '<div class="dh"><div class="t"><div class="s">💸 Money flow</div></div></div><div class="card"><div class="empty"><span class="spin"></span> Loading money flow…</div></div>';
     draw();
     Fl.load().then(draw).catch(() => {});
   }
   function drawList() {
     const v = $('#view'), Fl = F(), D = Fl.data, FD = D.flows, N = D.news;
-    if (!FD) { v.innerHTML = `<h3>Money flow</h3><div class="empty">Money-flow data isn't published yet${D.err ? ' (' + esc(D.err) + ')' : ''}.<br>The CI job runs after market close on weekdays.</div>`; return; }
+    if (!FD) { v.innerHTML = `<div class="dh"><div class="t"><div class="s">💸 Money flow</div><div class="f">Where trading activity is moving</div></div></div><div class="card"><div class="empty"><b>No money-flow data yet</b>Money-flow data isn't published yet${D.err ? ' (' + esc(D.err) + ')' : ''}.<br>It appears after the first weekday run of the money-flow job, after market close.</div></div>`; return; }
     const fr = Fl.frac(FD), gs = FD.groups.filter(g => g.type === st.type).sort((a, b) => sortVal(b, st.sort, fr) - sortVal(a, st.sort, fr));
     const neg = FD.groups.filter(g => (newsOf(N, g.id) || {}).flag === 'negative' && g.type === st.type);
-    v.innerHTML = `<h3>Money flow <a id="fRef">Refresh</a></h3>
+    v.innerHTML = `<div class="dh"><div class="t"><div class="s">💸 Money flow</div><div class="f">Where trading activity is moving, by index and industry (a proxy, not FII/DII)</div></div><button class="btn sm" id="fRef" aria-label="Refresh">↻</button></div>
       <div class="seg fseg"><button data-t="index" class="${st.type === 'index' ? 'on' : ''}">Indices</button><button data-t="industry" class="${st.type === 'industry' ? 'on' : ''}">Industries</button></div>
       <div class="chips wrap fsort">${SORTS.map(([k, l]) => `<button data-s="${k}" class="${st.sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <p class="note">Net flow = close × volume × direction, ₹ crore (activity proxy, <b>not</b> FII/DII). Data: ${esc(Fl.asOfLabel(FD))}.${FD.intraday ? ' Partial day: yesterday / 9-day figures scaled to session progress.' : ''}</p>

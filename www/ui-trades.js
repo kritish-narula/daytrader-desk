@@ -96,8 +96,8 @@
       const pe = el.querySelector('.tr-pnl');
       if (px) {
         const pnl = d * (px - t.entry) * t.qty, pc = d * (px / t.entry - 1) * 100, risk1 = Math.abs(t.entry - (t.sl0 != null ? t.sl0 : NaN)), R = risk1 > 0 ? d * (px - t.entry) / risk1 : null;
-        const txt = `${sg(pnl)}${inr(pnl)} (${sg(pc)}${pc.toFixed(1)}%)${R != null ? ' · ' + sg(R) + R.toFixed(2) + 'R' : ''}`;
-        if (pe.textContent !== txt) { pe.textContent = txt; pe.className = 'tr-pnl pf-pl ' + cl(pnl); }
+        const txt = `<span>${sg(pnl)}${inr(pnl)}</span> <span>(${sg(pc)}${pc.toFixed(1)}%)</span>${R != null ? ` <span class="tr-R">${sg(R)}${R.toFixed(2)}R</span>` : ''}`;
+        if (pe.dataset.h !== txt) { pe.dataset.h = txt; pe.innerHTML = txt; pe.className = 'tr-pnl pf-pl ' + cl(pnl); }
         if (live) { tot += pnl; priced++; }
         const bp = barPos(t, px), bar = el.querySelector('.tr-bar');
         if (bp && bp.p != null) { bar.style.display = ''; const f = el.querySelector('.tr-fill'); f.style.width = (bp.p * 100).toFixed(1) + '%'; f.className = 'tr-fill ' + (pnl >= 0 ? 'up' : 'dn'); el.querySelector('.tr-me').style.left = (bp.e * 100).toFixed(1) + '%'; const m1 = el.querySelector('.tr-m1'); m1.style.display = bp.t1 != null ? '' : 'none'; if (bp.t1 != null) m1.style.left = (bp.t1 * 100).toFixed(1) + '%'; } else bar.style.display = 'none';
@@ -105,7 +105,7 @@
         const dist = (v, nm, c) => v ? `<span>${nm} <b class="${c}">${px2(v)}</b> <small>${(((v - px) / px) * 100 >= 0 ? '+' : '') + (((v - px) / px) * 100).toFixed(1)}%</small></span>` : '';
         const lvh = dist(t.sl, 'SL' + (t.trailed ? '↗' : ''), 'dn') + dist(t.t1, 'T1', 'up') + dist(t.t2, 'T2', 'up') || '<span class="mu">no SL / targets set</span>';
         const lvEl = el.querySelector('.tr-lv'); if (lvEl.dataset.h !== lvh) { lvEl.dataset.h = lvh; lvEl.innerHTML = lvh; }
-      } else { pe.textContent = lv.err || 'waiting for price…'; pe.className = 'tr-pnl pf-pl mu'; }
+      } else { pe.dataset.h = ''; pe.textContent = lv.err || 'waiting for price…'; pe.className = 'tr-pnl pf-pl mu'; }
       if (t.sl0 != null && t.sl != null) risk += Math.abs(t.entry - t.sl) * t.qty;
       let tm = dur(Date.now() - t.t0); if (t.exp) { const dte = Trades.dayDiff(Trades.ist().day, t.exp); tm += ` · ${dte > 0 ? dte + 'd to expiry' : dte === 0 ? 'expires today' : 'expired'}`; } set('.tr-time', tm);
       const ban = el.querySelector('.tr-ban'), S1 = suggest(t, lv), bh = S1.map(([c, m]) => `<div class="tr-b ${c}">${c === 'dn' ? '🛑' : c === 'up' ? '🎯' : '⚠'} ${esc(m)}</div>`).join(''); if (ban.dataset.h !== bh) { ban.dataset.h = bh; ban.innerHTML = bh; }
@@ -308,7 +308,7 @@
     const L = Trades.closed().filter(t => t.closedAt >= from), s = Trades.stats(L), all = Trades.closed().length;
     const stat = (k, v, c) => `<div class="tr-st"><span>${k}</span><b class="${c || ''}">${v}</b></div>`, grp = g => Object.entries(g).sort((a, b) => b[1].net - a[1].net).map(([k, v]) => `<div class="tr-g"><span>${esc(k)}</span><span>${v.n} trades · ${Math.round(v.w / v.n * 100)}% win</span><b class="${cl(v.net)}">${sg(v.net)}${inr(v.net, 0)}</b></div>`).join('');
     box.innerHTML = `<div class="chips" id="jPer">${[['week', 'This week'], ['month', 'This month'], ['all', 'All']].map(([k, n]) => `<button class="chip ${per === k ? 'on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
-      ${!s.n ? `<div class="card note">${all ? 'No closed trades in this period.' : 'Closed trades show up here with P&L after charges, R multiple and stats.'}</div>` : `
+      ${!s.n ? `<div class="card note tr-empty">${all ? 'No closed trades in this period. Pick <b>All</b> to see older ones.' : '<b>No closed trades yet.</b><br>Open a trade under <b>Open</b>, tap <b>Exit…</b> when you leave it, and it lands here with P&amp;L after charges, R multiple and win-rate stats.'}</div>` : `
       <div class="card"><div class="pf-s1"><div><div class="note">Net P&amp;L (after charges)</div><div class="pf-p ${cl(s.total)}" id="jNet">${sg(s.total)}${inr(s.total)}</div></div><div style="text-align:right"><div class="note">Gross ${sg(s.gross)}${inr(s.gross)}</div><div class="note">Charges ${inr(s.charges)}</div></div></div>
         <div class="tr-stats">${stat('Trades', s.n)}${stat('Win rate', s.winRate.toFixed(0) + '%')}${stat('Avg win', inr(s.avgWin, 0), 'up')}${stat('Avg loss', inr(s.avgLoss, 0), 'dn')}${stat('Profit factor', s.pf === Infinity ? '∞' : s.pf.toFixed(2))}${stat('Expectancy', sg(s.exp) + inr(s.exp, 0) + (s.expR != null ? ' · ' + sg(s.expR) + s.expR.toFixed(2) + 'R' : ''), cl(s.exp))}${stat('Best', s.best ? inr(s.best.r.net, 0) + ' ' + esc(s.best.t.sym) : '–', 'up')}${stat('Worst', s.worst ? inr(s.worst.r.net, 0) + ' ' + esc(s.worst.t.sym) : '–', 'dn')}</div></div>
       <div class="card"><h3 style="margin-top:0">Equity curve</h3><div id="jCurve" class="tr-curve"></div></div>
@@ -329,7 +329,7 @@
   }
   function drawCurve(el, pts) {
     const LW = window.LightweightCharts; if (!LW) { el.textContent = pts.map(p => p.v).join(' → '); return; }
-    const ch = LW.createChart(el, { autoSize: true, height: 170, layout: { background: { color: 'transparent' }, textColor: '#8a97a6', fontSize: 10, attributionLogo: false }, grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(255,255,255,.05)' } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, timeVisible: true } });
+    const ch = LW.createChart(el, { autoSize: true, height: 170, layout: { background: { color: 'transparent' }, textColor: '#8a97a6', fontSize: 10, attributionLogo: false }, grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(255,255,255,.05)' } }, rightPriceScale: { borderVisible: false }, localization: { priceFormatter: v => (v < 0 ? '−' : '') + '₹' + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }) }, timeScale: { borderVisible: false, timeVisible: false } });
     const up = pts[pts.length - 1].v >= 0, ls = ch.addLineSeries({ color: up ? '#22c56c' : '#f25c5c', lineWidth: 2, priceLineVisible: false });
     let last = 0; const data = [{ time: Math.floor(pts[0].t / 1000) - 60, value: 0 }]; last = data[0].time; for (const p of pts) { let t = Math.floor(p.t / 1000); if (t <= last) t = last + 1; last = t; data.push({ time: t, value: p.v }); }
     ls.setData(data); ch.timeScale().fitContent();

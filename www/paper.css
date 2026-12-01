@@ -57,3 +57,20 @@
 @media (max-width:360px){.pp-g{grid-template-columns:repeat(2,1fr)}}
 .pp-g b{white-space:nowrap}
 .pp-g .pp-form{display:flex}
+/* ---- polish pass 2: league rows readable at 360px ---- */
+.pp-r1{flex-wrap:nowrap;align-items:flex-start}
+.pp-rk{flex:none;min-width:30px}
+.pp-n{flex:1 1 auto;min-width:0;line-height:1.25;padding-top:1px}
+.pp-r1 .pp-b{flex:none;margin-top:2px}
+.pp-ret{flex:none;white-space:nowrap;font-size:16px;margin-left:0}
+.pp-r2{gap:3px 12px;line-height:1.35}
+.pp-r2>span{white-space:nowrap}
+.pp-hero .pp-r2{padding-left:0}
+.pp-pl{white-space:nowrap;padding-left:8px}
+.pp-hrow .pp-n{font-size:14px}
+.pp-hrow .pp-ret{font-size:15px}
+.pp-hrow .pp-b{margin-top:0}
+.pp-league .note{margin-top:8px}
+.pp-t1 b.up,.pp-t1 b.dn,.pp-t1 b.wa{letter-spacing:.02em;font-size:12px}
+.pp-sub{line-height:1.35}
+.pp-r1 .pp-rk{min-width:30px}.pp-row .pp-r2,.pp-row .pp-small{padding-left:38px}
