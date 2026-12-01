@@ -17,6 +17,7 @@ function vAI() {
   <div class="card ai-hero"><div class="ai-v">Model v${M.v || 0}</div><div class="note">${M.v ? `Trained ${esc(M.date)} on ${M.trainedOn ? M.trainedOn.stocks + ' stocks · ' + M.trainedOn.samples.toLocaleString() + ' past situations' : ''} · ${R.src === 'downloaded' ? 'downloaded update' : 'built into this app'}` : 'No trained model yet: it is built on the next app build'}</div>
    <div class="ai-hz">${hzs.map(h => { const m = met[h]; return m ? `<div><span>${L[h]}</span><b class="${m.adopted ? 'up' : ''}">${m.adopted ? 'Improved' : 'Kept'}</b><small>${m.adopted ? `+${((m.testNew - m.test) * 100).toFixed(1)} pts on unseen stocks` : 'no better weights found'}</small></div>` : ''; }).join('')}</div>
    <div class="srow" style="margin-top:10px"><div><b>Learn on this phone</b><div class="note">Grade every rating you see and fine-tune from real outcomes</div></div><input type="checkbox" class="tg" id="aiOn" ${R.on ? 'checked' : ''}></div></div>
+  ${algoLeagueHTML()}
   <h3>How it improves</h3><div class="card note ai-how">
    <div>1 · <b>Every Sunday</b> it replays 5 years of 80 NSE stocks, re-tunes each factor's weight and re-measures every score band and setup.</div>
    <div>2 · <b>Champion vs challenger:</b> new weights go live only if they predict better on 40 stocks they were not tuned on. Otherwise the old model stays.</div>
@@ -42,4 +43,14 @@ function vAI() {
   document.querySelectorAll('#aiHz .chip').forEach(b => b.onclick = () => { S.aiHz = b.dataset.h; vAI(); });
   $('#aiNow').onclick = async e => { e.target.textContent = 'Checking…'; e.target.disabled = true; const n = await Learn.tick(learnFetch, true); toast(n ? `Graded ${n} calls` : 'Nothing ready to grade yet'); vAI(); };
   $('#aiReset').onclick = () => { if (confirm('Forget everything this phone learned? (The weekly model stays.)')) { Learn.reset(); vAI(); } };
+}
+
+// 🧠 algorithm league: every stock algorithm, per horizon, on the latest out-of-sample test (GitHub, 5y Nifty 500)
+function algoLeagueHTML() {
+  const A = (((window.Engine && Engine.MODEL) || {}).research || {}).algos || {}, hzs = ['swing', 'short', 'medium', 'long'].filter(h => A[h] && A[h].perAlgo);
+  if (!hzs.length) return '';
+  const L = { swing: 'Swing', short: 'Short', medium: 'Medium', long: 'Long' }, sg = x => x == null ? '–' : (x > 0 ? '+' : '') + (+x).toFixed(2) + '%';
+  const tbl = h => { const P = A[h].perAlgo, ks = Object.keys(P).sort((a, b) => (P[b].top || 0) - (P[a].top || 0));
+    return `<div class="note" style="margin:8px 0 4px"><b>${L[h]}</b> · ${A[h].adopted ? '✅ combined score in use' : 'combined score not better → single best model kept'}</div><table class="ai-t alg-t"><tr><th>Algorithm</th><th>Top 10%</th><th>Hit</th><th>±Day</th></tr>${ks.map(k => `<tr><td>${esc(P[k].name || k)}</td><td class="${P[k].top > 0 ? 'up' : 'dn'}">${sg(P[k].top)}</td><td>${P[k].hit != null ? Math.round(P[k].hit * 100) + '%' : '–'}</td><td>${P[k].stab != null ? '±' + P[k].stab : '–'}</td></tr>`).join('')}</table>`; };
+  return `<h3>🧠 Algorithm league <span class="note">out of sample · after costs</span></h3><div class="card">${hzs.map(tbl).join('')}<div class="note" style="margin-top:8px">Each algorithm is tested on years it never saw. Top 10% = avg per trade after costs for its best-rated tenth. Hit = target reached before stop. ±Day = how much its score typically moves day to day (90th percentile). Re-tested every weekend.</div></div>`;
 }

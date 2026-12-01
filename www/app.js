@@ -232,7 +232,8 @@ function rated(rows, f, mkt = S.mkt) {
     if (HZ.includes(f)) {
       if (f === 'intraday' && marketOpen(mkt) && !freshIntra(r)) continue; // not yet rated on today's 5-min candles
       const Rh = hzRate(r, f, mkt); if (!Rh || Rh.rating < 58) continue;
-      out.push({ r, rating: Rh.rating, label: HZL[f], R: Rh, sub: `${actLabel(Rh.action)} · signal ${Rh.signal}${Rh.edge != null ? ' · edge ' + Rh.edge : ''}`, hz: f });
+      const ag = Engine.rowAgree ? Engine.rowAgree(r[f]) : null;
+      out.push({ r, rating: Rh.rating, label: HZL[f], R: Rh, sub: `${actLabel(Rh.action)} · signal ${Rh.signal}${Rh.edge != null ? ' · edge ' + Rh.edge : ''}${ag && ag.of ? ` · 🧠 ${ag.n}/${ag.of} algos agree` : ''}`, hz: f });
       continue;
     }
     if (f === 'conv') { // 🎯 high conviction: the research-measured rule for each selected horizon (all daily horizons if none picked)

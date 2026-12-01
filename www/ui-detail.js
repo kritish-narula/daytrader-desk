@@ -261,6 +261,19 @@ function listStrip(row) {
   const why = !moved ? 'same number as the list' : `list showed ${ctx.shown}${intra ? ' — a newer 5-minute candle has closed since; the list now shows this too' : ' — re-scored on the latest completed candle; the list now shows this too'}`;
   return `<div class="card lstrip"><div class="ls-n ${vcls(one.rating)}">${one.rating}</div><div style="flex:1;min-width:0"><div class="sub">From your list · ${esc(names)}${one.label ? ' · ' + esc(one.label) : ''}</div><div class="note">${esc(one.sub || '')} — ${esc(why)}</div></div></div>`;
 }
+// 🧠 the 8 independent algorithms for the selected horizon: each one's score, whether it says BUY, and how it did out of sample
+const ALG_SHORT = { A: 'Rules', B: 'Ridge', C: 'Trees', D: 'Momentum', E: 'Pullback', F: 'Trend setup', G: 'Low-vol trend', H: 'Accumulation' };
+function algoCardHTML(A) {
+  const hz = HZ.includes(S.hz) && S.hz !== 'intraday' ? S.hz : 'swing', h = A.horizons && A.horizons[hz];
+  const al = h && Engine.rowAlgos ? Engine.rowAlgos(h) : null; if (!al || !Object.keys(al).length) return '';
+  const ag = Engine.rowAgree(h), R = (((Engine.MODEL || {}).research || {}).algos || {})[hz] || {}, P = R.perAlgo || {}, ens = (Engine.MODEL.ens || {})[hz] || {}, cut = ens.cut || {};
+  const rows = Engine.ALGOS.filter(k => al[k] != null).map(k => {
+    const v = al[k], c = typeof cut === 'object' && cut[k] != null ? cut[k] : 58, st = P[k] || {}, yes = v >= c, top = st.f2 && st.f2.top != null ? st.f2.top : st.top;
+    return `<div class="alg"><div class="alg-n" title="${esc(Engine.ALGO_LBL[k])}">${esc(ALG_SHORT[k] || Engine.ALGO_LBL[k])}</div><div class="alg-bar"><i style="width:${Math.max(2, Math.min(100, v))}%" class="${yes ? 'up' : v <= 42 ? 'dn' : 'wa'}"></i></div><div class="alg-v ${yes ? 'up' : ''}">${v}${yes ? ' ✓' : ''}</div>${top != null ? `<div class="alg-s note">${top > 0 ? '+' : ''}${(+top).toFixed(2)}%</div>` : '<div></div>'}</div>`;
+  }).join('');
+  return `<h3>🧠 ${ag ? ag.n + ' of ' + ag.of : ''} algorithms say BUY <span class="note">${esc(HZL[hz])} · tap a horizon above</span></h3><div class="card">${rows}
+    <div class="note" style="margin-top:8px">✓ = above that algorithm's own BUY cut. Right column: what its top 10% earned per trade after costs in the latest out-of-sample test. ${R.adopted ? 'The combined score is the rating shown above.' : 'Combining them did not beat the current rating out of sample this week, so the rating above stays the single best model; agreement is shown as a cross-check.'}</div></div>`;
+}
 // 🕯 every candlestick pattern on the last completed day, with what it measurably did next (5y Nifty 500, after costs)
 function candleCardHTML(A) {
   const L = A.candles || [], pc = x => x == null ? '–' : Math.round(Math.abs(x) <= 1 ? x * 100 : x) + '%', sg = x => x == null ? '–' : (x > 0 ? '+' : '') + (+x).toFixed(2) + '%';
@@ -323,6 +336,7 @@ function drawDetail(isRefresh) {
      ${s.entry ? `<div class="lv3"><span>Entry <b>${fmt(s.entry)}</b></span><span>SL <b class="dn">${fmt(s.stop)}</b></span><span>Target <b class="up">${fmt(s.target)}</b></span></div>` : ''}</div>`).join('') : '<div class="note">No SMC, VCP or trend setup active on the daily chart today.</div>'}</div>
   <h3>Chart patterns <span class="note">drawn on the chart</span></h3><div class="card">${(A.chartPats || []).length ? A.chartPats.map(p => `<div class="pat"><div class="ic">${p.b > 0 ? '🟢' : p.b < 0 ? '🔴' : '🟡'}</div><div style="flex:1"><div class="n">${esc(p.n)} <span class="tag ${p.status === 'forming' ? '' : p.b > 0 ? 'p' : 'n'}">${esc(p.status)}</span> <span class="mu" style="font-size:12px">quality ${p.q}</span></div><div class="x">${esc(p.note)}</div>
      <div class="x">Target <b>${fmt(p.target)}</b> · invalid beyond <b>${fmt(p.stop)}</b></div>${evidence(p.n)}</div></div>`).join('') + '' : '<div class="note">No head & shoulders, double top/bottom, flag or triangle that meets the rules right now.</div>'}</div>
+  ${algoCardHTML(A)}
   ${candleCardHTML(A)}
   <h3>Candles & breakouts</h3><div class="card">${A.patterns.length ? A.patterns.map(p => `<div class="pat"><div class="ic">${p.b > 0 ? '🟢' : p.b < 0 ? '🔴' : '🟡'}</div><div><div class="n">${esc(p.n)}</div><div class="x">${esc(p.note)}</div>${p.target || p.stop ? `<div class="x">${p.target ? 'Pattern target <b>' + fmt(p.target) + '</b>' : ''}${p.target && p.stop ? ' · ' : ''}${p.stop ? 'Invalid below/above <b>' + fmt(p.stop) + '</b>' : ''}</div>` : ''}</div></div>`).join('') : '<div class="note">No clear pattern on the daily chart right now.</div>'}</div>
   <h3>EMA crossovers</h3><div class="card">${A.cross.length ? A.cross.map(x => `<div class="pat"><div class="ic">${x.dir > 0 ? '⬆️' : '⬇️'}</div><div><div class="n">${esc(x.name)}</div><div class="x">${esc(x.status)}${x.gap != null ? ` · gap ${x.gap.toFixed(2)}%` : ''} · matters for ${x.hz}</div></div></div>`).join('') : '<div class="note">No EMA cross recent or expected soon.</div>'}</div>
