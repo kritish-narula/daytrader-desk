@@ -1,4 +1,4 @@
-DayTrader Desk · F&O research · 2026-12-05T20:04:43.137Z
+DayTrader Desk · F&O research · 2026-12-06T15:53:05.753Z
 All option premiums are SIMULATED (Black-Scholes, IV = India VIX × per-index factor + put skew). Results rank rules; they are not live results.
 STT/costs: {"optSttSell":0.0015,"slipOpt":0.01} (STT 0.15% on premium from 2026-04-01) · lots {"NIFTY":65,"BANKNIFTY":30,"FINNIFTY":60,"MIDCPNIFTY":120,"SENSEX":20}
 External series for the strategy vote: India VIX ok · BANKNIFTY ok · S&P 500 ok · USDINR ok · Brent ok (a missing series → that strategy abstains)
@@ -594,4 +594,4 @@ SUMMARY (what changes in the app)
   STOCKS vote 6 families · not adopted · TEST -0.02R n=8019
   STOCKS     tuned: fam, stopAtr · mom63 both thr 70; TEST avgR -0.00 (default -0.07), n=6672 · OFF: no OOS edge
 
-Runtime 0.3 min.
+Runtime 0.2 min.
