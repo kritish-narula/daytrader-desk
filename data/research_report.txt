@@ -1,395 +1,382 @@
-DayTrader Desk — stock research report · 2026-12-05T09:45Z · model.json v49
+DayTrader Desk — stock research report · 2026-12-11T21:24Z · model.json v52
 Honest-numbers note: everything below is a BACKTEST on historical daily bars (walk-forward, out-of-sample where marked), not live results.
-Universe: Nifty 500 (nse.json cat L/M/S) · 467/500 stocks used (33 skipped: <400 bars or fetch failed) · Nifty ok
-Rows: 144165 stock-days (every 3 trading days) · 215791 BTST stock-days (every 2) · collection 63s
+Universe: tools/universe.js TRAIN+TEST (nse.json cat unavailable) · 80/80 stocks used (0 skipped: <400 bars or fetch failed) · Nifty ok
+Rows: 26160 stock-days (every 3 trading days) · 39280 BTST stock-days (every 2) · collection 7s
 Costs: 0.3% round trip (multi-day) · 0.25% BTST · baseline = current app horizon score (learned model where model.json has one, else the rule score; E.hzRating's regime/news/backtest nudges excluded) · adoptable scopes: stock
-Folds (embargo = horizon): F1 train < 2025-05-02 → test ≥ 2025-05-02 · F2 train < 2026-02-16 → test ≥ 2026-02-16 · stock split: F1 years, train on one half of the stocks, test on the other half
+Folds (embargo = horizon): F1 train < 2025-05-09 → test ≥ 2025-05-09 · F2 train < 2026-02-18 → test ≥ 2026-02-18 · stock split: F1 years, train on one half of the stocks, test on the other half
 Stability variants for swing, short: base, S3, S5, FS, FS+S3, shrink, S3+shrink · previous bars recorded per row: 5
 
-==================== SWING · 10 trading days · 142764 rows ====================
+==================== SWING · 10 trading days · 25920 rows ====================
 
-F1: train 82080 rows → test 59353 rows · 20 features · lambda 0.01 · blend model/rule 1/0.00 (inner IC +0.039)
-  model (OOS)            IC +0.048 (t   3.6, 72% days>0)  top10% +0.91% → after cost +0.61%  hit 28%  trade +0.21%  vs universe +0.46  | bottom10% +0.04%  | buy-top-10 +0.84% after cost, beat universe 61% of days
-  current app score      IC +0.041 (t   1.8, 59% days>0)  top10% +1.04% → after cost +0.74%  hit 29%  trade +0.19%  vs universe +0.59  | bottom10% +0.40%  | buy-top-10 +1.12% after cost, beat universe 61% of days
-  rule score only        IC +0.006 (t   0.3, 53% days>0)  top10% +0.44% → after cost +0.14%  hit 27%  trade -0.18%  vs universe -0.01  | bottom10% +0.52%  | buy-top-10 -0.37% after cost, beat universe 46% of days
+F1: train 15440 rows → test 10240 rows · 17 features · lambda 1 · blend model/rule 1/0.00 (inner IC +0.034)
+  model (OOS)            IC +0.008 (t   0.3, 55% days>0)  top10% +0.44% → after cost +0.14%  hit 26%  trade -0.34%  vs universe +0.06  | bottom10% +0.41%  | buy-top-10 +0.18% after cost, beat universe 51% of days
+  current app score      IC +0.001 (t   0.0, 53% days>0)  top10% +0.52% → after cost +0.22%  hit 26%  trade -0.11%  vs universe +0.15  | bottom10% +0.42%  | buy-top-10 +0.21% after cost, beat universe 55% of days
+  rule score only        IC -0.015 (t  -0.5, 52% days>0)  top10% +0.02% → after cost -0.28%  hit 26%  trade -0.28%  vs universe -0.36  | bottom10% +0.41%  | buy-top-10 -0.21% after cost, beat universe 49% of days
 
-F2: train 111949 rows → test 29418 rows · 35 features · lambda 1 · blend model/rule 1/0.00 (inner IC +0.033)
-  model (OOS)            IC +0.060 (t   2.5, 76% days>0)  top10% +0.72% → after cost +0.42%  hit 28%  trade +0.09%  vs universe +0.45  | bottom10% +0.08%  | buy-top-10 +0.38% after cost, beat universe 60% of days
-  current app score      IC +0.037 (t   1.1, 54% days>0)  top10% +0.74% → after cost +0.44%  hit 27%  trade -0.10%  vs universe +0.48  | bottom10% +0.44%  | buy-top-10 +0.78% after cost, beat universe 60% of days
-  rule score only        IC +0.002 (t   0.1, 49% days>0)  top10% -0.11% → after cost -0.41%  hit 24%  trade -0.60%  vs universe -0.38  | bottom10% +0.46%  | buy-top-10 -1.25% after cost, beat universe 32% of days
+F2: train 20640 rows → test 5040 rows · 30 features · lambda 3 · blend model/rule 1/0.00 (inner IC +0.034)
+  model (OOS)            IC +0.047 (t   1.1, 54% days>0)  top10% +0.47% → after cost +0.17%  hit 24%  trade -0.40%  vs universe +0.15  | bottom10% +0.01%  | buy-top-10 +0.11% after cost, beat universe 52% of days
+  current app score      IC -0.043 (t  -1.1, 41% days>0)  top10% -0.11% → after cost -0.41%  hit 22%  trade -0.52%  vs universe -0.43  | bottom10% +1.31%  | buy-top-10 -0.36% after cost, beat universe 48% of days
+  rule score only        IC -0.027 (t  -0.7, 49% days>0)  top10% -0.58% → after cost -0.88%  hit 22%  trade -0.80%  vs universe -0.90  | bottom10% +0.60%  | buy-top-10 -0.73% after cost, beat universe 40% of days
 
-stock-split: train 40846 rows → test 29799 rows · 15 features · lambda 1 · blend model/rule 1/0.00 (inner IC +0.036)
-  model (OOS)            IC +0.037 (t   1.9, 65% days>0)  top10% +0.88% → after cost +0.58%  hit 29%  trade +0.21%  vs universe +0.42  | bottom10% +0.26%  | buy-top-10 +0.72% after cost, beat universe 57% of days
-  current app score      IC +0.039 (t   1.5, 59% days>0)  top10% +1.06% → after cost +0.76%  hit 29%  trade +0.23%  vs universe +0.60  | bottom10% +0.34%  | buy-top-10 +1.17% after cost, beat universe 64% of days
-  rule score only        IC +0.010 (t   0.5, 51% days>0)  top10% +0.44% → after cost +0.14%  hit 28%  trade -0.13%  vs universe -0.02  | bottom10% +0.44%  | buy-top-10 -0.20% after cost, beat universe 47% of days
+stock-split: train 7334 rows → test 5376 rows · 11 features · lambda 10 · blend model/rule 1/0.00 (inner IC +0.005)
+  model (OOS)            IC +0.052 (t   1.7, 56% days>0)  top10% +0.65% → after cost +0.35%  hit 26%  trade -0.05%  vs universe +0.34  | bottom10% +0.02%  | buy-top-10 +0.24% after cost, beat universe 54% of days
+  current app score      IC -0.008 (t  -0.3, 47% days>0)  top10% +0.31% → after cost +0.01%  hit 25%  trade -0.20%  vs universe +0.00  | bottom10% +0.58%  | buy-top-10 -0.29% after cost, beat universe 48% of days
+  rule score only        IC -0.025 (t  -0.7, 41% days>0)  top10% -0.12% → after cost -0.42%  hit 26%  trade -0.43%  vs universe -0.43  | bottom10% +0.42%  | buy-top-10 -0.24% after cost, beat universe 45% of days
 
 -- variant S3: score = mean of model output over last 3 bars --
-  F1 20f b1              IC +0.043 (t   3.2, 71% days>0)  top10% +0.87% → after cost +0.57%  hit 27%  trade +0.17%  vs universe +0.42  | bottom10% +0.24%  | buy-top-10 +0.87% after cost, beat universe 60% of days
-  F2 35f b1              IC +0.052 (t   1.8, 60% days>0)  top10% +0.74% → after cost +0.44%  hit 28%  trade +0.11%  vs universe +0.47  | bottom10% +0.26%  | buy-top-10 +0.28% after cost, beat universe 51% of days
-  stock-split 15f b1     IC +0.032 (t   1.6, 65% days>0)  top10% +0.95% → after cost +0.65%  hit 29%  trade +0.18%  vs universe +0.48  | bottom10% +0.23%  | buy-top-10 +0.65% after cost, beat universe 59% of days
+  F1 17f b1              IC -0.009 (t  -0.3, 45% days>0)  top10% +0.32% → after cost +0.02%  hit 25%  trade -0.37%  vs universe -0.06  | bottom10% +0.37%  | buy-top-10 +0.03% after cost, beat universe 47% of days
+  F2 30f b1              IC +0.037 (t   0.9, 54% days>0)  top10% +0.63% → after cost +0.33%  hit 27%  trade -0.26%  vs universe +0.31  | bottom10% -0.11%  | buy-top-10 +0.26% after cost, beat universe 54% of days
+  stock-split 11f b1     IC +0.046 (t   1.4, 58% days>0)  top10% +0.49% → after cost +0.19%  hit 26%  trade -0.09%  vs universe +0.18  | bottom10% +0.09%  | buy-top-10 +0.20% after cost, beat universe 54% of days
 
 -- variant S5: score = mean of model output over last 5 bars --
-  F1 20f b1              IC +0.043 (t   3.2, 71% days>0)  top10% +0.88% → after cost +0.58%  hit 27%  trade +0.23%  vs universe +0.43  | bottom10% +0.33%  | buy-top-10 +0.76% after cost, beat universe 62% of days
-  F2 35f b1              IC +0.051 (t   1.7, 60% days>0)  top10% +0.76% → after cost +0.46%  hit 29%  trade +0.15%  vs universe +0.50  | bottom10% +0.24%  | buy-top-10 +0.40% after cost, beat universe 56% of days
-  stock-split 15f b1     IC +0.032 (t   1.6, 64% days>0)  top10% +0.99% → after cost +0.69%  hit 29%  trade +0.22%  vs universe +0.52  | bottom10% +0.30%  | buy-top-10 +0.78% after cost, beat universe 60% of days
+  F1 17f b1              IC -0.012 (t  -0.5, 45% days>0)  top10% +0.25% → after cost -0.05%  hit 26%  trade -0.36%  vs universe -0.12  | bottom10% +0.49%  | buy-top-10 -0.01% after cost, beat universe 45% of days
+  F2 30f b1              IC +0.036 (t   1.0, 57% days>0)  top10% +0.72% → after cost +0.42%  hit 29%  trade -0.05%  vs universe +0.39  | bottom10% +0.38%  | buy-top-10 +0.26% after cost, beat universe 60% of days
+  stock-split 11f b1     IC +0.041 (t   1.3, 60% days>0)  top10% +0.51% → after cost +0.21%  hit 25%  trade -0.11%  vs universe +0.20  | bottom10% -0.05%  | buy-top-10 +0.13% after cost, beat universe 55% of days
 
 -- variant FS: single-bar features dropped (ret1/clv/gap1/volx) --
-  F1 16f b1              IC +0.043 (t   3.2, 72% days>0)  top10% +0.87% → after cost +0.57%  hit 28%  trade +0.19%  vs universe +0.42  | bottom10% +0.17%  | buy-top-10 +0.82% after cost, beat universe 60% of days
-  F2 32f b1              IC +0.055 (t   1.9, 65% days>0)  top10% +0.88% → after cost +0.58%  hit 28%  trade +0.19%  vs universe +0.61  | bottom10% +0.13%  | buy-top-10 +0.65% after cost, beat universe 63% of days
-  stock-split 13f b1     IC +0.036 (t   2.0, 66% days>0)  top10% +0.96% → after cost +0.66%  hit 29%  trade +0.24%  vs universe +0.49  | bottom10% +0.21%  | buy-top-10 +0.61% after cost, beat universe 53% of days
+  F1 14f b1              IC -0.005 (t  -0.2, 52% days>0)  top10% +0.35% → after cost +0.05%  hit 25%  trade -0.38%  vs universe -0.02  | bottom10% +0.34%  | buy-top-10 +0.02% after cost, beat universe 49% of days
+  F2 27f b1              IC +0.033 (t   0.8, 52% days>0)  top10% +0.47% → after cost +0.17%  hit 24%  trade -0.43%  vs universe +0.15  | bottom10% -0.03%  | buy-top-10 +0.27% after cost, beat universe 62% of days
+  stock-split 8f b1      IC +0.046 (t   1.5, 57% days>0)  top10% +0.46% → after cost +0.16%  hit 26%  trade -0.16%  vs universe +0.16  | bottom10% -0.13%  | buy-top-10 +0.21% after cost, beat universe 55% of days
 
 -- variant FS+S3: FS + 3-bar score smoothing --
-  F1 16f b1              IC +0.035 (t   2.6, 70% days>0)  top10% +0.83% → after cost +0.53%  hit 27%  trade +0.18%  vs universe +0.38  | bottom10% +0.26%  | buy-top-10 +0.76% after cost, beat universe 62% of days
-  F2 32f b1              IC +0.051 (t   1.7, 60% days>0)  top10% +0.77% → after cost +0.47%  hit 28%  trade +0.20%  vs universe +0.50  | bottom10% +0.22%  | buy-top-10 +0.13% after cost, beat universe 57% of days
-  stock-split 13f b1     IC +0.033 (t   1.6, 65% days>0)  top10% +0.97% → after cost +0.67%  hit 29%  trade +0.15%  vs universe +0.51  | bottom10% +0.22%  | buy-top-10 +0.76% after cost, beat universe 57% of days
+  F1 14f b1              IC -0.012 (t  -0.5, 45% days>0)  top10% +0.28% → after cost -0.02%  hit 26%  trade -0.37%  vs universe -0.09  | bottom10% +0.39%  | buy-top-10 +0.01% after cost, beat universe 45% of days
+  F2 27f b1              IC +0.036 (t   0.9, 54% days>0)  top10% +0.67% → after cost +0.37%  hit 27%  trade -0.29%  vs universe +0.35  | bottom10% -0.07%  | buy-top-10 +0.36% after cost, beat universe 67% of days
+  stock-split 8f b1      IC +0.043 (t   1.3, 59% days>0)  top10% +0.64% → after cost +0.34%  hit 26%  trade +0.03%  vs universe +0.33  | bottom10% -0.01%  | buy-top-10 +0.05% after cost, beat universe 51% of days
 
 -- variant shrink: blend toward rule: most stable blend with inner IC ≥ 0.9×best --
-  F1 20f b1              IC +0.048 (t   3.6, 72% days>0)  top10% +0.91% → after cost +0.61%  hit 28%  trade +0.21%  vs universe +0.46  | bottom10% +0.04%  | buy-top-10 +0.84% after cost, beat universe 61% of days
-  F2 35f b1              IC +0.060 (t   2.5, 76% days>0)  top10% +0.72% → after cost +0.42%  hit 28%  trade +0.09%  vs universe +0.45  | bottom10% +0.08%  | buy-top-10 +0.38% after cost, beat universe 60% of days
-  stock-split 15f b1     IC +0.037 (t   1.9, 65% days>0)  top10% +0.88% → after cost +0.58%  hit 29%  trade +0.21%  vs universe +0.42  | bottom10% +0.26%  | buy-top-10 +0.72% after cost, beat universe 57% of days
+  F1 17f b0.75           IC +0.003 (t   0.1, 55% days>0)  top10% +0.48% → after cost +0.18%  hit 26%  trade -0.36%  vs universe +0.10  | bottom10% +0.41%  | buy-top-10 +0.19% after cost, beat universe 52% of days
+  F2 30f b1              IC +0.047 (t   1.1, 54% days>0)  top10% +0.47% → after cost +0.17%  hit 24%  trade -0.40%  vs universe +0.15  | bottom10% +0.01%  | buy-top-10 +0.11% after cost, beat universe 52% of days
+  stock-split 11f b1     IC +0.052 (t   1.7, 56% days>0)  top10% +0.65% → after cost +0.35%  hit 26%  trade -0.05%  vs universe +0.34  | bottom10% +0.02%  | buy-top-10 +0.24% after cost, beat universe 54% of days
 
 -- variant S3+shrink: S3 + shrink toward rule --
-  F1 20f b1              IC +0.043 (t   3.2, 71% days>0)  top10% +0.87% → after cost +0.57%  hit 27%  trade +0.17%  vs universe +0.42  | bottom10% +0.24%  | buy-top-10 +0.87% after cost, beat universe 60% of days
-  F2 35f b1              IC +0.052 (t   1.8, 60% days>0)  top10% +0.74% → after cost +0.44%  hit 28%  trade +0.11%  vs universe +0.47  | bottom10% +0.26%  | buy-top-10 +0.28% after cost, beat universe 51% of days
-  stock-split 15f b1     IC +0.032 (t   1.6, 65% days>0)  top10% +0.95% → after cost +0.65%  hit 29%  trade +0.18%  vs universe +0.48  | bottom10% +0.23%  | buy-top-10 +0.65% after cost, beat universe 59% of days
+  F1 17f b1              IC -0.009 (t  -0.3, 45% days>0)  top10% +0.32% → after cost +0.02%  hit 25%  trade -0.37%  vs universe -0.06  | bottom10% +0.37%  | buy-top-10 +0.03% after cost, beat universe 47% of days
+  F2 30f b1              IC +0.037 (t   0.9, 54% days>0)  top10% +0.63% → after cost +0.33%  hit 27%  trade -0.26%  vs universe +0.31  | bottom10% -0.11%  | buy-top-10 +0.26% after cost, beat universe 54% of days
+  stock-split 11f b1     IC +0.046 (t   1.4, 58% days>0)  top10% +0.49% → after cost +0.19%  hit 26%  trade -0.09%  vs universe +0.18  | bottom10% +0.09%  | buy-top-10 +0.20% after cost, beat universe 54% of days
 STABILITY swing — |score(bar n) − score(bar n−1)|, same stock, OOS test rows (= the drop-last-bar test): mean med p90 %>10pts · F1 test | F2 test · OOS IC and top-decile after cost F1 / F2
    variant     k  F1: mean med p90 >10  | F2: mean med p90 >10  | IC F1 / F2       | top10% a.c. F1 / F2 | verdict
-   rule score  -    5.4   3  13  17% |   5.5   4  13  17% | +0.006 / +0.002 | +0.14% / -0.41% | reference
-   current app 5    1.3   1   4   0% |   1.3   1   4   0% | +0.041 / +0.037 | +0.74% / +0.44% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
-   base        1    9.0   6  21  32% |   8.1   6  19  28% | +0.048 / +0.060 | +0.61% / +0.42% | no: F1 p90 |Δ| 21 > 6, F2 p90 |Δ| 19 > 6
-   S3          3    5.8   4  14  17% |   2.7   2   6   2% | +0.043 / +0.052 | +0.57% / +0.44% | no: F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6
-   S5          5    4.8   3  12  13% |   1.6   1   4   0% | +0.043 / +0.051 | +0.58% / +0.46% | no: F1 IC < 0.9×base, F2 IC < 0.9×base, F1 p90 |Δ| 12 > 6
-   FS          1    7.5   5  18  25% |   5.5   3  16  20% | +0.043 / +0.055 | +0.57% / +0.58% | no: F1 IC < 0.9×base, F1 p90 |Δ| 18 > 6, F2 p90 |Δ| 16 > 6
-   FS+S3       3    5.2   3  14  16% |   2.2   1   5   1% | +0.035 / +0.051 | +0.53% / +0.47% | no: F1 IC < 0.9×base, F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6
-   shrink      1    9.0   6  21  32% |   8.1   6  19  28% | +0.048 / +0.060 | +0.61% / +0.42% | no: F1 p90 |Δ| 21 > 6, F2 p90 |Δ| 19 > 6
-   S3+shrink   3    5.8   4  14  17% |   2.7   2   6   2% | +0.043 / +0.052 | +0.57% / +0.44% | no: F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6
+   rule score  -    5.2   3  13  16% |   5.4   3  13  18% | -0.015 / -0.027 | -0.28% / -0.88% | reference
+   current app 5    1.3   1   4   0% |   1.4   1   4   0% | +0.001 / -0.043 | +0.22% / -0.41% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
+   base        1    9.4   6  24  32% |  11.0   7  26  39% | +0.008 / +0.047 | +0.14% / +0.17% | no: F1 t < 1.5, F1 p90 |Δ| 24 > 6, F2 p90 |Δ| 26 > 6
+   S3          3    3.6   2   9   8% |   3.9   2  10  10% | -0.009 / +0.037 | +0.02% / +0.33% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 10 > 6
+   S5          5    2.6   1   7   4% |   4.2   3  11  10% | -0.012 / +0.036 | -0.05% / +0.42% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 7 > 6, F2 p90 |Δ| 11 > 6
+   FS          1    6.8   3  23  19% |   7.6   4  22  23% | -0.005 / +0.033 | +0.05% / +0.17% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 23 > 6, F2 p90 |Δ| 22 > 6
+   FS+S3       3    2.9   2   8   5% |   3.7   2  10   9% | -0.012 / +0.036 | -0.02% / +0.37% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 8 > 6, F2 p90 |Δ| 10 > 6
+   shrink      1    8.7   5  22  29% |  11.0   7  26  39% | +0.003 / +0.047 | +0.18% / +0.17% | no: F1 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 22 > 6, F2 p90 |Δ| 26 > 6
+   S3+shrink   3    3.6   2   9   8% |   3.9   2  10  10% | -0.009 / +0.037 | +0.02% / +0.33% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 10 > 6
    tolerance: IC ≥ 0.9× base and top-decile after cost ≥ base − 0.1%-pts in both folds, and beat the rule score in both folds (F1 t ≥ 1.5); pick = lowest mean day-over-day change (F1+F2)
-   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2114 rows, all match
+   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2142 rows, all match
    → no variant qualifies — keep current
 
 GATE swing: FAIL (no variant beats the rule score in both folds within tolerance)
 
 Production weights (swing · variant base, NOT adopted; refit on all rows; effect of +1 sd of the feature on the model, in model sd; + = bullish):
-   +0.218  hi52                                          Distance from 52-week high
-   +0.204  dd52                                          Drawdown from 52-week closing high
-   +0.185  f.swing: Active bullish setup (SMC / VCP / trend)  
-   +0.185  f.short: Active bullish setup (SMC / VCP / trend)  
-   +0.185  f.medium: Active bullish setup (SMC / VCP / trend)  
-   -0.166  turn                                          Liquidity (log10 ₹ turnover, 20d)
-   +0.149  volTr                                         Volume trend (20d / 60d)
-   -0.131  f.swing: Volume # average on an up day        
-   -0.130  ret5                                          5-day return
-   +0.124  f.long: Near #-week high                      
-   -0.123  clv                                           Close location in the day range
-   -0.092  ret1                                          Today's return
-   -0.091  f.swing: Closed above #-day high              
-   -0.091  f.short: #-day breakout                       
-   -0.087  f.swing: MACD momentum rising                 
-   +0.065  gap1                                          Today's opening gap
-   +0.054  f.short: # in # month                         
-   +0.045  f.medium: +# in # months                      
-   intercept +0.000 · blend 1 model / 0.00 rule score · lambda 10
-
-OOS score bands (swing) — F1 test | F2 test: n, avg 10d return after 0.3% cost, excess vs universe, hit T1 first
-     0–19    1748 +0.82% -0.14 29% |   1532 +0.44% -0.17 28%
-    20–24    3991 +0.16% -0.45 25% |   2186 +0.56% +0.04 29%
-    25–29    4207 +0.13% -0.21 27% |   2949 -0.09% -0.42 26%
-    30–34    3099 +0.03% -0.20 26% |   2114 -0.10% -0.21 26%
-    35–37    2053 +0.23% -0.14 27% |   1169 -0.34% -0.47 24%
-    38–41    3706 -0.07% -0.25 26% |   2567 -0.12% -0.20 25%
-    42–45    2867 +0.07% -0.11 28% |   1467 +0.05% -0.11 26%
-    46–49    4058 -0.09% -0.17 27% |   2314 -0.33% -0.14 27%
-    50–53    6223 -0.05% -0.12 26% |   2502 -0.20% -0.12 24%
-    54–57    2124 +0.18% +0.07 27% |    866 -0.10% -0.04 23%
-    58–61    2492 +0.03% +0.08 28% |    898 -0.19% +0.02 26%
-    62–65    3299 +0.04% +0.03 27% |   1440 -0.14% +0.12 26%
-    66–69    4404 +0.09% +0.13 27% |   1933 +0.00% +0.40 26%
-    70–74    6849 +0.15% +0.27 26% |   2932 +0.03% +0.43 26%
-    75–79    5175 +0.31% +0.34 28% |   1694 +0.03% +0.62 28%
-    80–84    2614 +0.50% +0.49 28% |    774 -0.27% +0.42 25%
-    85–100    444 +2.27% +1.29 34% |     81 +0.76% +1.84 36%
-Recommended cut-offs (swing, model score): BUY ≥ 66 · SELL ≤ none qualifies   [same rule on the current score: BUY ≥ 80, SELL ≤ none; app uses 58/42]
-What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=21677 +0.06% after cost, +0.24 vs universe, hit 26% | F2 n=10009 -0.18%, +0.31, hit 25%
-Regime (F1 test, model top decile after cost): Nifty above 200 EMA +0.55% (76 days, universe +0.06%) · below +0.68% (53 days, universe +0.28%)
-Engine parity check (E.linScore vs research scoring, 301 rows at bar n + 301 at bar n−1): all match
-
-==================== SHORT · 30 trading days · 139495 rows ====================
-
-F1: train 78979 rows → test 56084 rows · 11 features · lambda 0.3 · blend model/rule 1/0.00 (inner IC +0.064)
-  model (OOS)            IC +0.062 (t   2.1, 70% days>0)  top10% +2.58% → after cost +2.28%  hit 34%  trade +1.05%  vs universe +1.63  | bottom10% -0.21%  | buy-top-10 +2.86% after cost, beat universe 67% of days
-  current app score      IC +0.078 (t   2.5, 75% days>0)  top10% +2.83% → after cost +2.53%  hit 31%  trade +1.06%  vs universe +1.88  | bottom10% -0.33%  | buy-top-10 +2.63% after cost, beat universe 71% of days
-  rule score only        IC +0.008 (t   0.3, 57% days>0)  top10% +1.34% → after cost +1.04%  hit 27%  trade +0.06%  vs universe +0.40  | bottom10% +1.22%  | buy-top-10 +0.62% after cost, beat universe 47% of days
-
-F2: train 108702 rows → test 26149 rows · 27 features · lambda 3 · blend model/rule 1/0.00 (inner IC +0.046)
-  model (OOS)            IC +0.066 (t   1.4, 71% days>0)  top10% +3.67% → after cost +3.37%  hit 33%  trade +1.19%  vs universe +1.90  | bottom10% +1.16%  | buy-top-10 +3.10% after cost, beat universe 63% of days
-  current app score      IC +0.046 (t   1.0, 66% days>0)  top10% +3.56% → after cost +3.26%  hit 31%  trade +1.00%  vs universe +1.80  | bottom10% +1.74%  | buy-top-10 +2.28% after cost, beat universe 63% of days
-  rule score only        IC -0.004 (t  -0.1, 54% days>0)  top10% +1.99% → after cost +1.69%  hit 27%  trade -0.03%  vs universe +0.22  | bottom10% +2.08%  | buy-top-10 +1.11% after cost, beat universe 43% of days
-
-stock-split: train 39299 rows → test 28154 rows · 7 features · lambda 1 · blend model/rule 1/0.00 (inner IC +0.089)
-  model (OOS)            IC +0.060 (t   1.7, 64% days>0)  top10% +2.73% → after cost +2.43%  hit 34%  trade +0.98%  vs universe +1.78  | bottom10% -0.23%  | buy-top-10 +2.89% after cost, beat universe 66% of days
-  current app score      IC +0.075 (t   2.0, 71% days>0)  top10% +3.16% → after cost +2.86%  hit 32%  trade +1.25%  vs universe +2.22  | bottom10% -0.48%  | buy-top-10 +3.32% after cost, beat universe 71% of days
-  rule score only        IC +0.013 (t   0.4, 54% days>0)  top10% +1.40% → after cost +1.10%  hit 27%  trade -0.04%  vs universe +0.45  | bottom10% +1.07%  | buy-top-10 +0.73% after cost, beat universe 51% of days
-
--- variant S3: score = mean of model output over last 3 bars --
-  F1 11f b1              IC +0.067 (t   2.3, 71% days>0)  top10% +2.47% → after cost +2.17%  hit 33%  trade +0.96%  vs universe +1.53  | bottom10% -0.29%  | buy-top-10 +2.56% after cost, beat universe 66% of days
-  F2 27f b1              IC +0.067 (t   1.5, 68% days>0)  top10% +3.89% → after cost +3.59%  hit 32%  trade +1.20%  vs universe +2.13  | bottom10% +1.19%  | buy-top-10 +2.87% after cost, beat universe 64% of days
-  stock-split 7f b1      IC +0.060 (t   1.7, 61% days>0)  top10% +2.59% → after cost +2.29%  hit 34%  trade +0.93%  vs universe +1.64  | bottom10% -0.23%  | buy-top-10 +2.73% after cost, beat universe 66% of days
-
--- variant S5: score = mean of model output over last 5 bars --
-  F1 11f b1              IC +0.068 (t   2.3, 71% days>0)  top10% +2.47% → after cost +2.17%  hit 32%  trade +0.94%  vs universe +1.53  | bottom10% -0.36%  | buy-top-10 +2.96% after cost, beat universe 66% of days
-  F2 27f b1              IC +0.068 (t   1.5, 66% days>0)  top10% +3.85% → after cost +3.55%  hit 33%  trade +1.23%  vs universe +2.09  | bottom10% +1.12%  | buy-top-10 +2.94% after cost, beat universe 59% of days
-  stock-split 7f b1      IC +0.061 (t   1.7, 63% days>0)  top10% +2.56% → after cost +2.26%  hit 33%  trade +0.91%  vs universe +1.62  | bottom10% -0.26%  | buy-top-10 +2.55% after cost, beat universe 64% of days
-
--- variant FS: single-bar features dropped (ret1/clv/gap1/volx) --
-  F1 10f b1              IC +0.062 (t   2.1, 70% days>0)  top10% +2.43% → after cost +2.13%  hit 33%  trade +0.90%  vs universe +1.48  | bottom10% -0.17%  | buy-top-10 +2.69% after cost, beat universe 66% of days
-  F2 25f b1              IC +0.067 (t   1.4, 68% days>0)  top10% +4.07% → after cost +3.77%  hit 33%  trade +1.34%  vs universe +2.30  | bottom10% +1.12%  | buy-top-10 +2.97% after cost, beat universe 64% of days
-  stock-split 7f b1      IC +0.060 (t   1.7, 64% days>0)  top10% +2.73% → after cost +2.43%  hit 34%  trade +0.98%  vs universe +1.78  | bottom10% -0.23%  | buy-top-10 +2.89% after cost, beat universe 66% of days
-
--- variant FS+S3: FS + 3-bar score smoothing --
-  F1 10f b1              IC +0.063 (t   2.1, 70% days>0)  top10% +2.51% → after cost +2.21%  hit 33%  trade +0.93%  vs universe +1.56  | bottom10% -0.13%  | buy-top-10 +2.73% after cost, beat universe 73% of days
-  F2 25f b1              IC +0.067 (t   1.4, 68% days>0)  top10% +4.14% → after cost +3.84%  hit 33%  trade +1.35%  vs universe +2.38  | bottom10% +1.18%  | buy-top-10 +3.05% after cost, beat universe 63% of days
-  stock-split 7f b1      IC +0.060 (t   1.7, 61% days>0)  top10% +2.59% → after cost +2.29%  hit 34%  trade +0.93%  vs universe +1.64  | bottom10% -0.23%  | buy-top-10 +2.73% after cost, beat universe 66% of days
-
--- variant shrink: blend toward rule: most stable blend with inner IC ≥ 0.9×best --
-  F1 11f b1              IC +0.062 (t   2.1, 70% days>0)  top10% +2.58% → after cost +2.28%  hit 34%  trade +1.05%  vs universe +1.63  | bottom10% -0.21%  | buy-top-10 +2.86% after cost, beat universe 67% of days
-  F2 27f b1              IC +0.066 (t   1.4, 71% days>0)  top10% +3.67% → after cost +3.37%  hit 33%  trade +1.19%  vs universe +1.90  | bottom10% +1.16%  | buy-top-10 +3.10% after cost, beat universe 63% of days
-  stock-split 7f b1      IC +0.060 (t   1.7, 64% days>0)  top10% +2.73% → after cost +2.43%  hit 34%  trade +0.98%  vs universe +1.78  | bottom10% -0.23%  | buy-top-10 +2.89% after cost, beat universe 66% of days
-
--- variant S3+shrink: S3 + shrink toward rule --
-  F1 11f b1              IC +0.067 (t   2.3, 71% days>0)  top10% +2.47% → after cost +2.17%  hit 33%  trade +0.96%  vs universe +1.53  | bottom10% -0.29%  | buy-top-10 +2.56% after cost, beat universe 66% of days
-  F2 27f b1              IC +0.067 (t   1.5, 68% days>0)  top10% +3.89% → after cost +3.59%  hit 32%  trade +1.20%  vs universe +2.13  | bottom10% +1.19%  | buy-top-10 +2.87% after cost, beat universe 64% of days
-  stock-split 7f b1      IC +0.060 (t   1.7, 61% days>0)  top10% +2.59% → after cost +2.29%  hit 34%  trade +0.93%  vs universe +1.64  | bottom10% -0.23%  | buy-top-10 +2.73% after cost, beat universe 66% of days
-STABILITY short — |score(bar n) − score(bar n−1)|, same stock, OOS test rows (= the drop-last-bar test): mean med p90 %>10pts · F1 test | F2 test · OOS IC and top-decile after cost F1 / F2
-   variant     k  F1: mean med p90 >10  | F2: mean med p90 >10  | IC F1 / F2       | top10% a.c. F1 / F2 | verdict
-   rule score  -    3.6   2   9   7% |   3.7   2   9   7% | +0.008 / -0.004 | +1.04% / +1.69% | reference
-   current app 5    1.4   1   4   0% |   1.4   1   4   0% | +0.078 / +0.046 | +2.53% / +3.26% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
-   base        1    3.5   2   9   7% |   3.4   2   8   5% | +0.062 / +0.066 | +2.28% / +3.37% | no: F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 8 > 6
-   S3          3    1.8   1   4   0% |   1.4   1   3   0% | +0.067 / +0.067 | +2.17% / +3.59% | no: F1 top < base−0.1
-   S5          5    1.3   1   3   0% |   1.0   1   2   0% | +0.068 / +0.068 | +2.17% / +3.55% | no: F1 top < base−0.1
-   FS          1    3.1   2   9   7% |   2.5   1   7   3% | +0.062 / +0.067 | +2.13% / +3.77% | no: F1 top < base−0.1, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 7 > 6
-   FS+S3       3    1.6   1   4   0% |   1.2   1   3   0% | +0.063 / +0.067 | +2.21% / +3.84% | ADOPT
-   shrink      1    3.5   2   9   7% |   3.4   2   8   5% | +0.062 / +0.066 | +2.28% / +3.37% | no: F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 8 > 6
-   S3+shrink   3    1.8   1   4   0% |   1.4   1   3   0% | +0.067 / +0.067 | +2.17% / +3.59% | no: F1 top < base−0.1
-   tolerance: IC ≥ 0.9× base and top-decile after cost ≥ base − 0.1%-pts in both folds, and beat the rule score in both folds (F1 t ≥ 1.5); pick = lowest mean day-over-day change (F1+F2)
-   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2114 rows, all match
-   → FS+S3 (FS + 3-bar score smoothing)
-
-GATE short: PASS with variant FS+S3
-
-Production weights (short · variant FS+S3, score = mean over 3 bars; refit on all rows; effect of +1 sd of the feature on the model, in model sd; + = bullish):
-   -0.370  turn                                          Liquidity (log10 ₹ turnover, 20d)
-   +0.234  hi52                                          Distance from 52-week high
-   +0.231  dd52                                          Drawdown from 52-week closing high
-   +0.190  f.long: Near #-week high                      
-   +0.174  f.swing: Active bullish setup (SMC / VCP / trend)  
-   +0.174  f.short: Active bullish setup (SMC / VCP / trend)  
-   +0.174  f.medium: Active bullish setup (SMC / VCP / trend)  
-   +0.103  volx5                                         Volume vs 20d average, 5-day mean
-   -0.098  upr20                                         Share of up days, 20d
-   +0.055  f.medium: +# in # months                      
-   intercept +0.000 · blend 1 model / 0.00 rule score · lambda 10
-
-OOS score bands (short) — F1 test | F2 test: n, avg 30d return after 0.3% cost, excess vs universe, hit T1 first
-     0–19    2510 +0.28% -1.66 26% |   1547 +1.75% -0.20 30%
-    20–24    1726 +1.15% -0.61 30% |    900 +1.42% -1.06 29%
-    25–29    1961 +0.68% -0.94 27% |   1329 +1.35% -1.02 29%
-    30–34    2320 +0.24% -1.27 26% |   1671 +1.74% -0.47 28%
-    35–37    1748 +0.31% -1.00 26% |   1544 +2.23% +0.16 30%
-    38–41    3244 +0.31% -0.76 26% |   1672 +1.22% -0.52 24%
-    42–45    3037 +0.53% -0.57 27% |   2172 +1.24% -0.23 26%
-    46–49    6777 +0.47% -0.22 27% |   4037 +1.30% -0.65 27%
-    50–53   10592 +0.67% +0.07 28% |   3877 +0.81% -0.53 25%
-    54–57    4687 +0.54% +0.29 28% |   1939 +1.54% +0.42 28%
-    58–61    4523 +0.77% +0.41 28% |   1497 +1.32% +0.63 29%
-    62–65    3944 +0.75% +0.81 28% |   1292 +1.80% +1.37 27%
-    66–69    2526 +0.95% +0.84 29% |    759 +1.43% +1.39 31%
-    70–74    3660 +0.90% +1.00 30% |   1138 +2.51% +2.51 30%
-    75–79    2230 +0.61% +1.12 30% |    660 +2.25% +2.02 32%
-    80–84     559 +2.46% +3.18 32% |    113 +2.91% +3.30 25%
-    85–100     40 +6.78% +6.52 35% |      2 +20.07% +15.89 100%
-Recommended cut-offs (short, model score): BUY ≥ 54 · SELL ≤ 46   [same rule on the current score: BUY ≥ 58, SELL ≤ 25; app uses 58/42]
-What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=14539 +1.27% after cost, +1.31 vs universe, hit 29% | F2 n=6264 +1.54%, +1.12, hit 28%
-Regime (F1 test, model top decile after cost): Nifty above 200 EMA +1.60% (72 days, universe -0.42%) · below +3.03% (50 days, universe +2.18%)
-Engine parity check (E.linScore vs research scoring, 301 rows at bar n + 301 at bar n−1, 3-bar smoothing): all match
-
-==================== MEDIUM · 60 trading days · 134825 rows ====================
-
-F1: train 74549 rows → test 51414 rows · 5 features · lambda 0.1 · blend model/rule 1/0.00 (inner IC +0.114)
-  model (OOS)            IC +0.081 (t   1.9, 73% days>0)  top10% +4.01% → after cost +3.71%  hit 29%  trade +2.15%  vs universe +2.36  | bottom10% -0.67%  | buy-top-10 +4.75% after cost, beat universe 63% of days
-  current app score      IC +0.084 (t   2.0, 81% days>0)  top10% +5.17% → after cost +4.87%  hit 33%  trade +2.72%  vs universe +3.52  | bottom10% -0.24%  | buy-top-10 +10.03% after cost, beat universe 84% of days
-
-F2: train 104102 rows → test 21479 rows · 11 features · lambda 0.01 · blend model/rule 1/0.00 (inner IC +0.050)
-  model (OOS)            IC +0.099 (t   2.0, 91% days>0)  top10% +5.98% → after cost +5.68%  hit 31%  trade +3.76%  vs universe +2.67  | bottom10% +0.59%  | buy-top-10 +6.65% after cost, beat universe 72% of days
-  current app score      IC +0.073 (t   1.6, 87% days>0)  top10% +7.76% → after cost +7.46%  hit 33%  trade +3.60%  vs universe +4.44  | bottom10% +1.97%  | buy-top-10 +17.69% after cost, beat universe 91% of days
-
-stock-split: train 37089 rows → test 25804 rows · 11 features · lambda 1 · blend model/rule 1/0.00 (inner IC +0.111)
-  model (OOS)            IC +0.109 (t   2.5, 86% days>0)  top10% +7.62% → after cost +7.32%  hit 34%  trade +4.01%  vs universe +6.00  | bottom10% -1.00%  | buy-top-10 +7.54% after cost, beat universe 77% of days
-  current app score      IC +0.071 (t   1.5, 75% days>0)  top10% +4.72% → after cost +4.42%  hit 31%  trade +1.87%  vs universe +3.09  | bottom10% -0.42%  | buy-top-10 +7.70% after cost, beat universe 78% of days
-
-GATE medium: F1 IC does NOT beat baseline, top-decile after cost does NOT beat · F2 IC beats baseline, top-decile after cost does NOT beat · F1 OOS t 1.9 ≥ 1.5 → FAIL
-
-Production weights (medium, NOT adopted; refit on all rows; effect of +1 sd of the feature on the model, in model sd; + = bullish):
-   -0.829  turn                                          Liquidity (log10 ₹ turnover, 20d)
-   +0.358  hi52                                          Distance from 52-week high
-   +0.244  dd52                                          Drawdown from 52-week closing high
-   -0.242  upr20                                         Share of up days, 20d
-   +0.122  f.long: Near #-week high                      
-   intercept -0.000 · blend 1 model / 0.00 rule score · lambda 0.1
-
-OOS score bands (medium) — F1 test | F2 test: n, avg 60d return after 0.3% cost, excess vs universe, hit T1 first
-     0–19    3270 -0.04% -2.98 22% |    930 -1.11% -4.04 18%
-    20–24    1015 +0.93% -1.94 21% |    486 +0.42% -2.86 22%
-    25–29    1163 +1.12% -1.51 22% |    655 +1.22% -2.13 20%
-    30–34    1409 -0.25% -2.25 19% |    870 +2.55% -0.85 22%
-    35–37    1181 -0.32% -2.27 19% |    564 +2.98% -0.91 25%
-    38–41    1911 +0.04% -1.72 22% |    977 +1.95% -1.50 23%
-    42–45    3154 +0.83% -1.24 23% |   1377 +1.95% -1.18 24%
-    46–49    3997 +0.99% -0.76 23% |   2275 +2.03% -1.05 21%
-    50–53    8234 +1.33% -0.07 24% |   4034 +2.92% -0.27 25%
-    54–57    4342 +1.73% +0.45 25% |   1781 +3.33% +0.34 26%
-    58–61    3810 +1.58% +0.54 24% |   1548 +2.73% +0.18 25%
-    62–65    3223 +1.30% +0.44 24% |   1206 +4.39% +1.58 27%
-    66–69    3009 +2.03% +1.40 26% |   1175 +4.20% +1.41 29%
-    70–74    4457 +2.24% +1.43 27% |   1298 +5.10% +2.75 30%
-    75–79    3233 +2.47% +1.62 28% |    996 +5.44% +2.69 31%
-    80–84    2370 +2.06% +1.90 27% |    768 +5.22% +2.56 31%
-    85–100   1636 +2.64% +2.66 28% |    539 +6.39% +3.12 31%
-Recommended cut-offs (medium, model score): BUY ≥ 54 · SELL ≤ 46   [same rule on the current score: BUY ≥ 62, SELL ≤ 46; app uses 58/42]
-What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=16761 +1.98% after cost, +1.78 vs universe, hit 26% | F2 n=6580 +2.87%, +1.83, hit 25%
-Regime (F1 test, model top decile after cost): Nifty above 200 EMA +2.61% (72 days, universe -0.14%) · below +5.65% (40 days, universe +4.04%)
-Engine parity check (E.linScore vs research scoring, 301 rows at bar n + 301 at bar n−1): all match
-
-==================== LONG · 120 trading days · 125485 rows ====================
-
-F1: train 65768 rows → test 42074 rows · 33 features · lambda 1 · blend model/rule 1/0.00 (inner IC +0.155)
-  model (OOS)            IC +0.128 (t   2.6, 95% days>0)  top10% +11.28% → after cost +10.98%  hit 21%  trade +7.56%  vs universe +6.89  | bottom10% +0.32%  | buy-top-10 +14.11% after cost, beat universe 89% of days
-  current app score      IC +0.105 (t   2.7, 95% days>0)  top10% +10.09% → after cost +9.79%  hit 19%  trade +5.67%  vs universe +5.70  | bottom10% -0.59%  | buy-top-10 +14.08% after cost, beat universe 78% of days
-
-F2: train 95043 rows → test 12139 rows · 14 features · lambda 1 · blend model/rule 1/0.00 (inner IC +0.059)
-  model (OOS)            IC +0.142 (t   1.7, 100% days>0)  top10% +13.40% → after cost +13.10%  hit 26%  trade +11.37%  vs universe +5.77  | bottom10% +2.78%  | buy-top-10 +14.15% after cost, beat universe 85% of days
-  current app score      IC +0.085 (t   1.5, 100% days>0)  top10% +17.93% → after cost +17.63%  hit 23%  trade +11.14%  vs universe +10.29  | bottom10% +2.73%  | buy-top-10 +31.99% after cost, beat universe 88% of days
-
-stock-split: train 32695 rows → test 21104 rows · 48 features · lambda 0.3 · blend model/rule 1/0.00 (inner IC +0.212)
-  model (OOS)            IC +0.101 (t   1.5, 86% days>0)  top10% +15.82% → after cost +15.52%  hit 24%  trade +8.81%  vs universe +11.52  | bottom10% +1.38%  | buy-top-10 +17.05% after cost, beat universe 82% of days
-  current app score      IC +0.049 (t   1.1, 76% days>0)  top10% +7.15% → after cost +6.85%  hit 16%  trade +2.30%  vs universe +2.86  | bottom10% +1.70%  | buy-top-10 +12.05% after cost, beat universe 67% of days
-
-GATE long: F1 IC beats baseline, top-decile after cost beats · F2 IC beats baseline, top-decile after cost does NOT beat · F1 OOS t 2.6 ≥ 1.5 → FAIL
-
-Production weights (long, NOT adopted; refit on all rows; effect of +1 sd of the feature on the model, in model sd; + = bullish):
-   +0.990  f.medium: Upper part of #-week range          
-   -0.982  dd52                                          Drawdown from 52-week closing high
-   -0.842  turn                                          Liquidity (log10 ₹ turnover, 20d)
-   +0.556  hi52                                          Distance from 52-week high
-   +0.478  f.long: Near #-week high                      
-   -0.395  f.short: # EMA above # EMA                    
-   -0.286  f.medium: +# in # months                      
-   -0.185  upr20                                         Share of up days, 20d
-   +0.133  e50slope                                      50 EMA slope over 20d (ATRs)
-   +0.031  f.swing: Active bullish setup (SMC / VCP / trend)  
-   +0.031  f.short: Active bullish setup (SMC / VCP / trend)  
-   +0.031  f.medium: Active bullish setup (SMC / VCP / trend)  
-   -0.013  ret1                                          Today's return
+   -0.852  clv                                           Close location in the day range
+   +0.585  volTr                                         Volume trend (20d / 60d)
+   +0.360  ret1                                          Today's return
+   -0.238  volx                                          Today's volume vs 20d average
+   +0.204  clv5                                          Close location, 5-day average
+   -0.181  f.swing: Closed above #-day high              
+   -0.181  f.short: #-day breakout                       
+   -0.096  ret5                                          5-day return
+   -0.095  pos20                                         Position in the 20-day range
    intercept +0.000 · blend 1 model / 0.00 rule score · lambda 0.003
 
-OOS score bands (long) — F1 test | F2 test: n, avg 120d return after 0.3% cost, excess vs universe, hit T1 first
-     0–19    3444 +0.46% -3.79 12% |    919 +1.88% -4.31 12%
-    20–24    1010 +0.10% -4.16 10% |    203 +2.82% -4.75 13%
-    25–29    1103 -0.20% -4.49 11% |    261 +1.64% -6.69 10%
-    30–34    1455 +0.94% -3.17 12% |    355 -0.13% -7.08 9%
-    35–37    1104 +0.44% -3.13 14% |    287 +2.74% -4.40 14%
-    38–41    1728 -0.20% -4.33 12% |    511 +2.16% -5.51 10%
-    42–45    2277 +0.15% -3.95 13% |    666 +2.99% -4.04 12%
-    46–49    3762 +0.52% -3.53 13% |   1052 +5.63% -1.72 16%
-    50–53    6567 +2.66% -1.53 15% |   2084 +5.27% -2.26 16%
-    54–57    3369 +4.58% +0.38 18% |   1202 +7.12% +0.06 18%
-    58–61    2781 +5.48% +1.13 17% |    872 +12.31% +4.96 21%
-    62–65    2267 +5.78% +1.53 17% |    760 +10.13% +2.60 19%
-    66–69    2417 +7.63% +3.12 17% |    659 +11.86% +4.38 21%
-    70–74    2813 +9.20% +5.06 19% |    761 +14.23% +5.99 23%
-    75–79    2645 +10.28% +6.36 21% |    588 +12.95% +5.79 27%
-    80–84    1802 +8.99% +5.30 20% |    532 +11.31% +4.48 22%
-    85–100   1530 +13.07% +9.17 22% |    427 +14.67% +6.71 28%
-Recommended cut-offs (long, model score): BUY ≥ 54 · SELL ≤ 46   [same rule on the current score: BUY ≥ 66, SELL ≤ 46; app uses 58/42]
-What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=14717 +5.85% after cost, +2.46 vs universe, hit 16% | F2 n=3717 +10.40%, +3.91, hit 18%
-Regime (F1 test, model top decile after cost): Nifty above 200 EMA +8.45% (68 days, universe +3.04%) · below +18.28% (24 days, universe +7.07%)
+OOS score bands (swing) — F1 test | F2 test: n, avg 10d return after 0.3% cost, excess vs universe, hit T1 first
+     0–19      67 -0.34% -0.04 21% |     38 -0.76% -0.32 32%
+    20–24     191 +0.13% +0.17 20% |    116 -0.66% -0.62 21%
+    25–29     345 -0.06% -0.06 24% |    196 -0.45% -0.32 27%
+    30–34     321 -0.06% -0.16 28% |    154 -1.07% -0.54 18%
+    35–37     195 +0.08% -0.11 28% |     96 -1.14% -0.50 23%
+    38–41     467 -0.14% -0.17 24% |    225 -1.01% -0.53 23%
+    42–45     412 +0.45% +0.14 28% |    202 -0.74% -0.33 19%
+    46–49     621 +0.13% +0.18 32% |    217 -0.10% -0.02 26%
+    50–53    1140 -0.19% -0.22 26% |    545 +0.10% +0.15 27%
+    54–57     479 +0.38% +0.31 27% |    203 -0.39% -0.01 24%
+    58–61     415 -0.08% -0.15 28% |    187 -0.20% -0.27 24%
+    62–65     459 +0.19% +0.02 29% |    265 -0.09% -0.39 25%
+    66–69     922 +0.01% -0.04 25% |    406 +0.35% +0.10 27%
+    70–74    1876 -0.03% -0.03 26% |    954 +0.66% +0.34 28%
+    75–79    1774 +0.28% +0.07 28% |    920 +0.39% +0.06 29%
+    80–84     547 +0.26% +0.18 26% |    311 -0.19% +0.41 20%
+    85–100      9 -1.22% -0.95 11% |      5 -3.16% +0.14 0%
+Recommended cut-offs (swing, model score): BUY ≥ 75 · SELL ≤ 42   [same rule on the current score: BUY ≥ none, SELL ≤ none; app uses 58/42]
+What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=3588 -0.34% after cost, -0.01 vs universe, hit 25% | F2 n=1457 -0.90%, -0.18, hit 22%
+Regime (F1 test, model top decile after cost): Nifty above 200 EMA -0.44% (76 days, universe -0.09%) · below +0.98% (52 days, universe +0.32%)
+Engine parity check (E.linScore vs research scoring, 302 rows at bar n + 302 at bar n−1): all match
+
+==================== SHORT · 30 trading days · 25440 rows ====================
+
+F1: train 14880 rows → test 9760 rows · 25 features · lambda 0.03 · blend model/rule 0.75/0.25 (inner IC +0.076)
+  model (OOS)            IC +0.029 (t   0.7, 59% days>0)  top10% +0.86% → after cost +0.56%  hit 28%  trade +0.11%  vs universe +0.19  | bottom10% -0.35%  | buy-top-10 +0.60% after cost, beat universe 54% of days
+  current app score      IC +0.007 (t   0.2, 53% days>0)  top10% +0.76% → after cost +0.46%  hit 25%  trade -0.33%  vs universe +0.09  | bottom10% +0.49%  | buy-top-10 +0.45% after cost, beat universe 52% of days
+  rule score only        IC -0.014 (t  -0.3, 49% days>0)  top10% +0.79% → after cost +0.49%  hit 26%  trade -0.56%  vs universe +0.11  | bottom10% +0.95%  | buy-top-10 +0.50% after cost, beat universe 52% of days
+
+F2: train 20080 rows → test 4560 rows · 15 features · lambda 0.3 · blend model/rule 1/0.00 (inner IC +0.025)
+  model (OOS)            IC -0.019 (t  -0.3, 51% days>0)  top10% +0.24% → after cost -0.06%  hit 23%  trade -0.54%  vs universe -0.79  | bottom10% +0.74%  | buy-top-10 +0.05% after cost, beat universe 33% of days
+  current app score      IC -0.079 (t  -1.4, 28% days>0)  top10% +0.32% → after cost +0.02%  hit 22%  trade -0.67%  vs universe -0.72  | bottom10% +3.37%  | buy-top-10 +0.01% after cost, beat universe 39% of days
+  rule score only        IC -0.034 (t  -0.6, 39% days>0)  top10% +0.82% → after cost +0.52%  hit 24%  trade -0.89%  vs universe -0.22  | bottom10% +1.62%  | buy-top-10 +0.33% after cost, beat universe 44% of days
+
+stock-split: train 7068 rows → test 5124 rows · 9 features · lambda 10 · blend model/rule 1/0.00 (inner IC +0.126)
+  model (OOS)            IC +0.033 (t   0.6, 57% days>0)  top10% +0.69% → after cost +0.39%  hit 27%  trade +0.28%  vs universe +0.20  | bottom10% +0.19%  | buy-top-10 +0.16% after cost, beat universe 52% of days
+  current app score      IC -0.019 (t  -0.4, 49% days>0)  top10% -0.04% → after cost -0.34%  hit 24%  trade -0.42%  vs universe -0.53  | bottom10% +0.81%  | buy-top-10 -0.41% after cost, beat universe 43% of days
+  rule score only        IC -0.029 (t  -0.5, 46% days>0)  top10% +0.29% → after cost -0.01%  hit 25%  trade -0.82%  vs universe -0.21  | bottom10% +1.35%  | buy-top-10 +0.23% after cost, beat universe 45% of days
+
+-- variant S3: score = mean of model output over last 3 bars --
+  F1 25f b0.75           IC +0.029 (t   0.7, 59% days>0)  top10% +0.94% → after cost +0.64%  hit 29%  trade +0.08%  vs universe +0.27  | bottom10% -0.30%  | buy-top-10 +0.80% after cost, beat universe 63% of days
+  F2 15f b1              IC -0.048 (t  -0.8, 46% days>0)  top10% -0.37% → after cost -0.67%  hit 22%  trade -0.65%  vs universe -1.40  | bottom10% +1.84%  | buy-top-10 -0.53% after cost, beat universe 32% of days
+  stock-split 9f b1      IC +0.026 (t   0.5, 57% days>0)  top10% +0.63% → after cost +0.33%  hit 26%  trade +0.30%  vs universe +0.14  | bottom10% +0.23%  | buy-top-10 +0.21% after cost, beat universe 49% of days
+
+-- variant S5: score = mean of model output over last 5 bars --
+  F1 25f b0.75           IC +0.032 (t   0.8, 61% days>0)  top10% +0.94% → after cost +0.64%  hit 29%  trade +0.10%  vs universe +0.27  | bottom10% -0.05%  | buy-top-10 +0.76% after cost, beat universe 58% of days
+  F2 15f b1              IC -0.053 (t  -0.9, 42% days>0)  top10% -0.38% → after cost -0.68%  hit 21%  trade -0.78%  vs universe -1.41  | bottom10% +1.82%  | buy-top-10 -0.72% after cost, beat universe 26% of days
+  stock-split 9f b1      IC +0.023 (t   0.4, 58% days>0)  top10% +0.77% → after cost +0.47%  hit 26%  trade +0.22%  vs universe +0.28  | bottom10% +0.07%  | buy-top-10 +0.04% after cost, beat universe 49% of days
+
+-- variant FS: single-bar features dropped (ret1/clv/gap1/volx) --
+  F1 23f b1              IC +0.031 (t   0.8, 64% days>0)  top10% +0.55% → after cost +0.25%  hit 28%  trade -0.01%  vs universe -0.12  | bottom10% -0.72%  | buy-top-10 +0.42% after cost, beat universe 50% of days
+  F2 13f b1              IC -0.039 (t  -0.6, 40% days>0)  top10% +0.14% → after cost -0.16%  hit 21%  trade -0.40%  vs universe -0.89  | bottom10% +1.40%  | buy-top-10 -0.11% after cost, beat universe 32% of days
+  stock-split 6f b1      IC +0.028 (t   0.5, 56% days>0)  top10% +0.72% → after cost +0.42%  hit 27%  trade +0.29%  vs universe +0.22  | bottom10% +0.43%  | buy-top-10 +0.18% after cost, beat universe 52% of days
+
+-- variant FS+S3: FS + 3-bar score smoothing --
+  F1 23f b1              IC +0.032 (t   0.8, 63% days>0)  top10% +0.49% → after cost +0.19%  hit 27%  trade -0.19%  vs universe -0.18  | bottom10% -0.46%  | buy-top-10 +0.45% after cost, beat universe 53% of days
+  F2 13f b1              IC -0.048 (t  -0.8, 42% days>0)  top10% -0.46% → after cost -0.76%  hit 21%  trade -0.74%  vs universe -1.49  | bottom10% +1.54%  | buy-top-10 -0.69% after cost, beat universe 25% of days
+  stock-split 6f b1      IC +0.025 (t   0.5, 60% days>0)  top10% +0.72% → after cost +0.42%  hit 26%  trade +0.31%  vs universe +0.22  | bottom10% +0.29%  | buy-top-10 +0.21% after cost, beat universe 48% of days
+
+-- variant shrink: blend toward rule: most stable blend with inner IC ≥ 0.9×best --
+  F1 25f b1              IC +0.033 (t   0.8, 64% days>0)  top10% +0.52% → after cost +0.22%  hit 26%  trade -0.17%  vs universe -0.16  | bottom10% -0.83%  | buy-top-10 +0.39% after cost, beat universe 48% of days
+  F2 15f b1              IC -0.019 (t  -0.3, 51% days>0)  top10% +0.24% → after cost -0.06%  hit 23%  trade -0.54%  vs universe -0.79  | bottom10% +0.74%  | buy-top-10 +0.05% after cost, beat universe 33% of days
+  stock-split 9f b1      IC +0.033 (t   0.6, 57% days>0)  top10% +0.69% → after cost +0.39%  hit 27%  trade +0.28%  vs universe +0.20  | bottom10% +0.19%  | buy-top-10 +0.16% after cost, beat universe 52% of days
+
+-- variant S3+shrink: S3 + shrink toward rule --
+  F1 25f b1              IC +0.033 (t   0.8, 63% days>0)  top10% +0.80% → after cost +0.50%  hit 29%  trade -0.03%  vs universe +0.12  | bottom10% -0.26%  | buy-top-10 +0.62% after cost, beat universe 59% of days
+  F2 15f b1              IC -0.048 (t  -0.8, 46% days>0)  top10% -0.37% → after cost -0.67%  hit 22%  trade -0.65%  vs universe -1.40  | bottom10% +1.84%  | buy-top-10 -0.53% after cost, beat universe 32% of days
+  stock-split 9f b1      IC +0.026 (t   0.5, 57% days>0)  top10% +0.63% → after cost +0.33%  hit 26%  trade +0.30%  vs universe +0.14  | bottom10% +0.23%  | buy-top-10 +0.21% after cost, beat universe 49% of days
+STABILITY short — |score(bar n) − score(bar n−1)|, same stock, OOS test rows (= the drop-last-bar test): mean med p90 %>10pts · F1 test | F2 test · OOS IC and top-decile after cost F1 / F2
+   variant     k  F1: mean med p90 >10  | F2: mean med p90 >10  | IC F1 / F2       | top10% a.c. F1 / F2 | verdict
+   rule score  -    3.3   1   8   6% |   3.5   2   9   7% | -0.014 / -0.034 | +0.49% / +0.52% | reference
+   current app 3    1.4   1   5   0% |   1.4   1   5   0% | +0.007 / -0.079 | +0.46% / +0.02% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
+   base        1    3.8   3   9   5% |   6.8   6  14  22% | +0.029 / -0.019 | +0.56% / -0.06% | no: F2 IC ≤ rule, F2 top ≤ rule, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 14 > 6
+   S3          3    1.9   1   4   0% |   2.6   2   6   1% | +0.029 / -0.048 | +0.64% / -0.67% | no: F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
+   S5          5    1.6   1   4   0% |   2.2   2   5   0% | +0.032 / -0.053 | +0.64% / -0.68% | no: F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
+   FS          1    3.5   2   8   4% |   3.8   3   8   5% | +0.031 / -0.039 | +0.25% / -0.16% | no: F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5, F1 p90 |Δ| 8 > 6, F2 p90 |Δ| 8 > 6
+   FS+S3       3    1.7   1   4   0% |   2.2   2   5   1% | +0.032 / -0.048 | +0.19% / -0.76% | no: F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
+   shrink      1    4.2   3   9   7% |   6.8   6  14  22% | +0.033 / -0.019 | +0.22% / -0.06% | no: F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 14 > 6
+   S3+shrink   3    1.9   1   4   0% |   2.6   2   6   1% | +0.033 / -0.048 | +0.50% / -0.67% | no: F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
+   tolerance: IC ≥ 0.9× base and top-decile after cost ≥ base − 0.1%-pts in both folds, and beat the rule score in both folds (F1 t ≥ 1.5); pick = lowest mean day-over-day change (F1+F2)
+   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2128 rows, all match
+   → no variant qualifies — keep current
+
+GATE short: FAIL (no variant beats the rule score in both folds within tolerance)
+
+Production weights (short · variant base, NOT adopted; refit on all rows; effect of +1 sd of the feature on the model, in model sd; + = bullish):
+   +0.725  volTr                                         Volume trend (20d / 60d)
+   -0.480  clv                                           Close location in the day range
+   +0.262  f.medium: # in # months                       
+   -0.257  dd52                                          Drawdown from 52-week closing high
+   -0.163  clv5                                          Close location, 5-day average
+   -0.130  ret1                                          Today's return
+   intercept +0.000 · blend 1 model / 0.00 rule score · lambda 0.3
+
+OOS score bands (short) — F1 test | F2 test: n, avg 30d return after 0.3% cost, excess vs universe, hit T1 first
+     0–19      96 -0.16% +0.36 35% |    140 -1.17% +0.84 28%
+    20–24     219 -1.74% -1.86 25% |    126 -0.75% +0.32 20%
+    25–29     261 -0.74% -0.98 25% |    132 -2.37% -1.85 17%
+    30–34     353 +0.84% -0.06 30% |    241 +0.03% +0.23 26%
+    35–37     320 +0.26% -0.29 26% |    141 +0.01% +0.55 23%
+    38–41     509 +0.17% -0.46 25% |    333 +1.37% +0.76 31%
+    42–45     878 +0.99% +0.27 31% |    294 +1.28% +0.45 27%
+    46–49    1511 +0.67% +0.17 28% |    653 +1.42% +0.41 29%
+    50–53    1922 +0.22% -0.21 28% |    870 +1.53% +0.13 27%
+    54–57     872 +0.42% +0.32 28% |    419 +0.60% -0.50 24%
+    58–61    1003 +0.83% +0.66 26% |    404 +1.11% -0.36 30%
+    62–65     790 +0.30% -0.07 26% |    411 +0.22% -0.55 24%
+    66–69     493 +0.22% -0.02 24% |    219 +0.21% -0.55 25%
+    70–74     483 +0.34% +0.21 28% |    163 -0.07% -0.58 18%
+    75–79      50 -4.56% -2.02 20% |     14 -1.08% -1.24 14%
+Recommended cut-offs (short, model score): BUY ≥ none qualifies (no band was positive after costs AND beat the universe in both folds) · SELL ≤ 35   [same rule on the current score: BUY ≥ none, SELL ≤ none; app uses 58/42]
+What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=1943 -0.31% after cost, +0.15 vs universe, hit 25% | F2 n=717 -1.81%, -0.95, hit 18%
+Regime (F1 test, model top decile after cost): Nifty above 200 EMA +0.19% (71 days, universe -0.32%) · below +1.09% (51 days, universe +1.34%)
+Engine parity check (E.linScore vs research scoring, 303 rows at bar n + 303 at bar n−1): all match
+
+==================== MEDIUM · 60 trading days · 24640 rows ====================
+
+F1: train 14080 rows → test 8960 rows · 35 features · lambda 0.03 · blend model/rule 1/0.00 (inner IC +0.040)
+  model (OOS)            IC +0.102 (t   2.0, 80% days>0)  top10% +1.32% → after cost +1.02%  hit 23%  trade +0.09%  vs universe +0.65  | bottom10% -1.81%  | buy-top-10 +1.27% after cost, beat universe 58% of days
+  current app score      IC +0.013 (t   0.2, 53% days>0)  top10% +0.47% → after cost +0.17%  hit 21%  trade -0.60%  vs universe -0.21  | bottom10% +0.08%  | buy-top-10 +0.05% after cost, beat universe 45% of days
+
+F2: train 19280 rows → test 3760 rows · 23 features · lambda 3 · blend model/rule 1/0.00 (inner IC +0.038)
+  model (OOS)            IC -0.017 (t  -0.2, 43% days>0)  top10% -0.13% → after cost -0.43%  hit 16%  trade -1.20%  vs universe -0.77  | bottom10% +2.12%  | buy-top-10 +0.09% after cost, beat universe 40% of days
+  current app score      IC -0.099 (t  -1.4, 17% days>0)  top10% -0.69% → after cost -0.99%  hit 15%  trade -1.67%  vs universe -1.34  | bottom10% +2.42%  | buy-top-10 -1.39% after cost, beat universe 36% of days
+
+stock-split: train 6688 rows → test 4704 rows · 14 features · lambda 10 · blend model/rule 1/0.00 (inner IC +0.040)
+  model (OOS)            IC +0.073 (t   0.9, 69% days>0)  top10% +0.50% → after cost +0.20%  hit 23%  trade -0.34%  vs universe +0.36  | bottom10% -2.29%  | buy-top-10 +0.95% after cost, beat universe 63% of days
+  current app score      IC -0.016 (t  -0.2, 49% days>0)  top10% -0.53% → after cost -0.83%  hit 17%  trade -1.66%  vs universe -0.67  | bottom10% +0.35%  | buy-top-10 -1.14% after cost, beat universe 44% of days
+
+GATE medium: F1 IC beats baseline, top-decile after cost beats · F2 IC does NOT beat baseline, top-decile after cost beats · F1 OOS t 2.0 ≥ 1.5 → FAIL
+
+Production weights (medium, NOT adopted; refit on all rows; effect of +1 sd of the feature on the model, in model sd; + = bullish):
+   +0.917  hi52                                          Distance from 52-week high
+   -0.834  f.medium: +# in # months                      
+   -0.769  f.short: RSI supports trend                   
+   -0.670  turn                                          Liquidity (log10 ₹ turnover, 20d)
+   +0.277  volTr                                         Volume trend (20d / 60d)
+   -0.235  clv                                           Close location in the day range
+   +0.200  f.medium: # in # months                       
+   +0.147  f.swing: Supertrend bullish                   
+   -0.133  mom3                                          3-month momentum (skip last month)
+   +0.118  ret1                                          Today's return
+   +0.045  f.swing: RSI # in bullish zone                
+   -0.031  clv5                                          Close location, 5-day average
+   intercept +0.000 · blend 1 model / 0.00 rule score · lambda 0.003
+
+OOS score bands (medium) — F1 test | F2 test: n, avg 60d return after 0.3% cost, excess vs universe, hit T1 first
+     0–19     233 -5.26% -4.61 10% |    161 -0.23% +1.78 17%
+    20–24     207 -1.35% -1.59 19% |     98 +0.00% +0.69 16%
+    25–29     174 -0.70% -1.88 19% |     91 +1.38% +1.80 15%
+    30–34     212 -0.16% -1.10 20% |    120 +2.86% +3.37 19%
+    35–37     142 +0.42% -0.93 18% |    107 -0.45% +0.25 20%
+    38–41     315 -1.44% -2.50 17% |    151 -0.74% -0.29 18%
+    42–45     351 -0.17% -0.91 21% |    240 -1.29% -1.25 11%
+    46–49     566 -0.26% -0.90 19% |    375 -0.99% -0.88 16%
+    50–53    1443 +0.07% -0.55 22% |    577 -0.24% -0.42 19%
+    54–57     728 -0.72% -1.08 21% |    364 +0.25% -0.33 18%
+    58–61     708 +0.75% +0.55 22% |    233 +1.68% +0.96 22%
+    62–65     550 +1.65% +1.60 25% |    236 +1.36% +0.92 24%
+    66–69     574 +0.79% +0.54 23% |    238 +1.02% +0.29 18%
+    70–74     679 +1.18% +1.23 27% |    243 -0.03% -1.09 16%
+    75–79     541 +1.70% +1.89 26% |    173 +1.31% -0.25 22%
+    80–84     422 +1.38% +1.17 25% |    159 +1.48% +0.04 20%
+    85–100   1115 +1.63% +1.23 25% |    194 +1.77% -0.62 21%
+Recommended cut-offs (medium, model score): BUY ≥ 58 · SELL ≤ none qualifies   [same rule on the current score: BUY ≥ none, SELL ≤ none; app uses 58/42]
+What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=2989 -0.21% after cost, -0.11 vs universe, hit 21% | F2 n=1045 -2.08%, -1.83, hit 12%
+Regime (F1 test, model top decile after cost): Nifty above 200 EMA +0.72% (71 days, universe -0.06%) · below +1.53% (41 days, universe +1.12%)
 Engine parity check (E.linScore vs research scoring, 301 rows at bar n + 301 at bar n−1): all match
+
+==================== LONG · 120 trading days · 23040 rows ====================
+
+F1: train 12480 rows → test 7360 rows · 14 features · lambda 0.03 · blend model/rule 1/0.00 (inner IC +0.037)
+  model (OOS)            IC +0.125 (t   1.1, 86% days>0)  top10% +4.92% → after cost +4.62%  hit 18%  trade +2.81%  vs universe +3.05  | bottom10% -5.48%  | buy-top-10 +4.49% after cost, beat universe 72% of days
+  current app score      IC +0.031 (t   0.3, 57% days>0)  top10% +0.51% → after cost +0.21%  hit 12%  trade +0.88%  vs universe -1.36  | bottom10% +2.65%  | buy-top-10 +0.20% after cost, beat universe 32% of days
+
+F2: train 17680 rows → test 2160 rows · 20 features · lambda 0.1 · blend model/rule 0/1.00 (inner IC +0.013)
+  model (OOS)            IC -0.160 (t  -1.0, 11% days>0)  top10% -0.35% → after cost -0.65%  hit 3%  trade -1.22%  vs universe -2.16  | bottom10% +9.12%  | buy-top-10 -1.19% after cost, beat universe 15% of days
+  current app score      IC -0.160 (t  -1.0, 11% days>0)  top10% -0.35% → after cost -0.65%  hit 3%  trade -1.22%  vs universe -2.16  | bottom10% +9.12%  | buy-top-10 -1.19% after cost, beat universe 15% of days
+
+stock-split: train 5928 rows → test 3864 rows · 38 features · lambda 10 · blend model/rule 1/0.00 (inner IC +0.021)
+  model (OOS)            IC +0.090 (t   0.7, 76% days>0)  top10% +5.77% → after cost +5.47%  hit 19%  trade +4.14%  vs universe +4.96  | bottom10% -0.57%  | buy-top-10 +3.10% after cost, beat universe 72% of days
+  current app score      IC -0.031 (t  -0.2, 46% days>0)  top10% -2.32% → after cost -2.62%  hit 9%  trade -1.92%  vs universe -3.13  | bottom10% +4.52%  | buy-top-10 -1.67% after cost, beat universe 38% of days
+
+GATE long: F1 IC beats baseline, top-decile after cost beats · F2 IC does NOT beat baseline, top-decile after cost does NOT beat · F1 OOS t 1.1 < 1.5 → FAIL
+
+Production weights (long, NOT adopted; refit on all rows; effect of +1 sd of the feature on the model, in model sd; + = bullish):
+   +2.161  hi52                                          Distance from 52-week high
+   -1.412  dd52                                          Drawdown from 52-week closing high
+   -1.053  f.short: # EMA above # EMA                    
+   -0.899  turn                                          Liquidity (log10 ₹ turnover, 20d)
+   +0.536  e50slope                                      50 EMA slope over 20d (ATRs)
+   -0.205  clv5                                          Close location, 5-day average
+   -0.138  clv                                           Close location in the day range
+   -0.102  volx                                          Today's volume vs 20d average
+   +0.025  ret1                                          Today's return
+   intercept +0.000 · blend 0 model / 1.00 rule score · lambda 0.003
+
+OOS score bands (long) — F1 test | F2 test: n, avg 120d return after 0.3% cost, excess vs universe, hit T1 first
+     0–19     182 -6.21% -7.32 6% |    168 +9.11% +7.13 24%
+    20–24      95 -4.20% -5.84 14% |     38 +3.82% +3.12 8%
+    25–29     142 -4.94% -7.23 6% |     32 +6.37% +5.29 16%
+    30–34     139 -1.65% -4.40 7% |     38 +3.44% +1.57 5%
+    35–37      57 +2.02% -0.73 7% |     20 +7.26% +5.42 5%
+    38–41      98 +1.74% -1.25 17% |     68 +0.20% -1.60 4%
+    42–45     126 +1.86% -0.37 6% |    142 +2.59% +0.51 8%
+    46–49     283 -0.75% -3.17 7% |    270 +3.95% +3.01 12%
+    50–53     979 +1.00% -1.39 10% |    378 +1.92% +0.24 10%
+    54–57     699 +0.87% -0.96 13% |    240 +4.77% +2.32 13%
+    58–61     741 +1.16% -0.42 13% |    187 +0.67% -1.34 6%
+    62–65     647 +2.47% +0.98 18% |    160 -4.69% -5.00 3%
+    66–69     576 +1.97% +0.53 17% |    130 -5.80% -6.43 2%
+    70–74     736 +3.59% +2.09 18% |    118 -3.77% -4.75 0%
+    75–79     568 +2.82% +2.11 14% |     77 +0.76% -0.15 4%
+    80–84     449 +3.63% +3.06 19% |     46 -3.46% -4.92 7%
+    85–100    843 +3.12% +2.28 19% |     48 -6.09% -8.15 0%
+Recommended cut-offs (long, model score): BUY ≥ none qualifies (no band was positive after costs AND beat the universe in both folds) · SELL ≤ none qualifies   [same rule on the current score: BUY ≥ none, SELL ≤ none; app uses 58/42]
+What "BUY" means today (current horizon score ≥ 58, before the app's regime/news/backtest nudges): F1 n=2877 +1.33% after cost, +0.27 vs universe, hit 13% | F2 n=766 -2.89%, -4.02, hit 3%
+Regime (F1 test, model top decile after cost): Nifty above 200 EMA +4.82% (67 days, universe +1.52%) · below +4.08% (25 days, universe +1.69%)
+Engine parity check (E.linScore vs research scoring, 304 rows at bar n + 304 at bar n−1): all match
 
 ==================== FEATURE RANK-IC (full sample; vs per-day rank of forward ATR return) ====================
 feature                                                   swing           short          medium            long   (✓ = same sign in F1-train, F1-test, F2-test; t overlap-adjusted)
-mom1                                                +0.002 0.2      +0.009 0.5✓     +0.010 0.4✓     +0.014 0.4✓
-mom3                                                +0.010 0.8✓     +0.009 0.4✓     +0.014 0.5✓     +0.015 0.4 
-mom6                                                +0.017 1.3✓     +0.016 0.7✓     +0.027 1.0✓     +0.048 1.1✓
-mom12                                               +0.032 2.6✓     +0.049 2.3✓     +0.060 2.2✓     +0.063 1.7✓
-hi52                                                +0.028 2.2✓     +0.039 1.8✓     +0.047 1.6✓     +0.061 1.8✓
-dd52                                                +0.027 2.2✓     +0.040 1.9✓     +0.048 1.7✓     +0.062 1.9✓
-lo52                                                +0.015 1.1✓     +0.029 1.3✓     +0.044 1.5✓     +0.058 1.4✓
-atrp                                                +0.007 0.5      +0.016 0.6✓     +0.031 0.9✓     +0.035 0.8✓
-vcr                                                 +0.009 1.0✓    -0.004 -0.2     -0.006 -0.3     -0.009 -0.2 
-volTr                                               +0.013 1.7✓     +0.002 0.2      +0.002 0.1     -0.010 -0.3✓
-volx                                                +0.007 1.1      +0.012 1.1✓     +0.006 0.4      +0.005 0.2 
-volx5                                               +0.006 0.9      +0.012 1.0✓     +0.003 0.2      +0.002 0.1 
-d20                                                -0.003 -0.3      +0.003 0.2      +0.008 0.3✓     +0.014 0.4✓
-d50                                                 +0.005 0.4✓     +0.008 0.4✓     +0.012 0.4✓     +0.020 0.6✓
-d200                                                +0.020 1.5✓     +0.030 1.3✓     +0.040 1.3✓     +0.053 1.4✓
-e50slope                                            +0.013 1.1✓     +0.010 0.5✓     +0.010 0.3✓     +0.019 0.6✓
-clv                                                -0.012 -1.4✓     +0.000 0.0      +0.005 0.3✓     +0.003 0.1 
-clv5                                               -0.008 -1.0✓    -0.002 -0.1      +0.003 0.1     -0.004 -0.2 
-gap1                                                +0.008 1.1✓     +0.011 1.0✓     +0.010 0.6✓     +0.009 0.4✓
-gapAvg20                                            +0.008 0.9✓     +0.013 0.8✓     +0.014 0.6✓     +0.022 0.7✓
-gapAbs20                                            +0.002 0.2      +0.014 0.7✓     +0.018 0.6✓     +0.022 0.7✓
-ret1                                               -0.011 -1.3✓     +0.001 0.1      +0.006 0.3      +0.008 0.3✓
-ret5                                               -0.013 -1.4✓    -0.003 -0.2✓     +0.004 0.2✓     +0.007 0.2✓
-turn                                               -0.012 -1.1✓    -0.037 -1.8✓    -0.061 -1.9✓    -0.101 -2.2✓
-rsi                                                 +0.001 0.1      +0.006 0.3✓     +0.010 0.4✓     +0.015 0.5✓
-adx                                                 +0.019 2.1✓     +0.016 1.0✓     +0.027 1.2✓     +0.021 0.7 
-bbw                                                 +0.008 0.7      +0.004 0.2      +0.014 0.5✓     +0.014 0.4✓
-max20                                               +0.004 0.3      +0.007 0.4✓     +0.015 0.5✓     +0.016 0.4✓
-upr20                                              -0.005 -0.6✓    -0.009 -0.6     -0.010 -0.5     -0.016 -0.6 
-pos20                                              -0.003 -0.3✓     +0.003 0.2      +0.007 0.3✓     +0.008 0.3✓
-rs1 [mkt]                                           +0.002 0.2      +0.009 0.5✓     +0.010 0.4✓     +0.014 0.4✓
-rs3 [mkt]                                           +0.010 0.8✓     +0.011 0.5✓     +0.014 0.5✓     +0.014 0.4 
-rs6 [mkt]                                           +0.017 1.2✓     +0.024 1.1✓     +0.026 0.9✓     +0.042 1.0✓
-mkt200 [mkt]                                       -0.011 -0.4     -0.001 -0.0     -0.006 -0.1     -0.002 -0.0 
-mktRet20 [mkt]                                      +0.002 0.1     -0.008 -0.1     -0.002 -0.0     -0.011 -0.1 
-xs.mom3R [xs]                                       +0.010 0.8✓     +0.009 0.4✓     +0.014 0.5✓     +0.015 0.4 
-xs.mom6R [xs]                                       +0.017 1.3✓     +0.016 0.7✓     +0.027 1.0✓     +0.048 1.1✓
-xs.rs3R [xs]                                        +0.010 0.8✓     +0.011 0.5✓     +0.014 0.5✓     +0.014 0.4 
-xs.secMom3 [xs]                                     +0.005 0.4✓     +0.011 0.5✓     +0.010 0.3     -0.006 -0.1 
-xs.secMom3R [xs]                                    +0.005 0.4✓     +0.011 0.5✓     +0.010 0.3     -0.006 -0.1 
+mom1                                               -0.008 -0.5      +0.001 0.0     -0.020 -0.5      +0.002 0.0 
+mom3                                               -0.017 -0.9     -0.020 -0.6     -0.009 -0.2     -0.005 -0.1 
+mom6                                                +0.006 0.3      +0.003 0.1      +0.001 0.0      +0.022 0.3 
+mom12                                               +0.013 0.7      +0.017 0.5      +0.015 0.3      +0.006 0.1 
+hi52                                               -0.009 -0.5     -0.000 -0.0      +0.004 0.1      +0.035 0.6 
+dd52                                               -0.008 -0.5      +0.002 0.1      +0.005 0.1      +0.034 0.6 
+lo52                                               -0.009 -0.4     -0.000 -0.0     -0.004 -0.1      +0.015 0.2 
+atrp                                                +0.008 0.4      +0.028 0.8✓     +0.045 0.9✓     +0.045 0.7✓
+vcr                                                 +0.001 0.1      +0.002 0.1     -0.003 -0.1     -0.006 -0.1 
+volTr                                               +0.030 2.0✓     +0.043 1.7✓     +0.020 0.6      +0.004 0.1 
+volx                                               -0.014 -1.0     -0.004 -0.1     -0.006 -0.2✓    -0.011 -0.2✓
+volx5                                              -0.013 -0.9✓    -0.002 -0.1     -0.007 -0.2✓    -0.009 -0.2✓
+d20                                                -0.011 -0.6✓    -0.009 -0.3     -0.032 -0.8✓    -0.004 -0.1 
+d50                                                -0.016 -0.8✓    -0.020 -0.6✓    -0.042 -1.0✓    -0.001 -0.0 
+d200                                               -0.017 -0.9✓    -0.015 -0.5     -0.021 -0.4✓     +0.012 0.2 
+e50slope                                           -0.014 -0.7✓    -0.026 -0.8✓    -0.039 -0.8✓     +0.003 0.1 
+clv                                                -0.033 -2.2✓    -0.032 -1.3✓    -0.029 -0.8✓    -0.020 -0.4✓
+clv5                                               -0.010 -0.7     -0.015 -0.6✓    -0.024 -0.6✓    -0.025 -0.4 
+gap1                                                +0.005 0.3✓     +0.002 0.1      +0.009 0.2      +0.015 0.3 
+gapAvg20                                            +0.000 0.0      +0.009 0.3     -0.001 -0.0      +0.010 0.2 
+gapAbs20                                            +0.015 0.8✓     +0.034 1.0✓     +0.008 0.2     -0.005 -0.1 
+ret1                                               -0.028 -1.7✓    -0.025 -0.9✓    -0.025 -0.6✓    -0.010 -0.2 
+ret5                                               -0.015 -0.9✓    -0.005 -0.2     -0.013 -0.3✓    -0.003 -0.0 
+turn                                               -0.001 -0.1     -0.021 -0.9     -0.056 -1.5     -0.107 -1.9✓
+rsi                                                -0.012 -0.7✓    -0.012 -0.4     -0.037 -0.9✓    -0.003 -0.1 
+adx                                                 +0.021 1.3✓     +0.018 0.7✓     +0.033 0.9✓     +0.041 1.0 
+bbw                                                 +0.008 0.5      +0.017 0.6      +0.018 0.4      +0.030 0.6✓
+max20                                               +0.011 0.6✓     +0.034 1.2✓     +0.016 0.4      +0.025 0.4✓
+upr20                                              -0.012 -0.8     -0.012 -0.4     -0.023 -0.7✓    -0.004 -0.1 
+pos20                                              -0.014 -0.9✓    -0.013 -0.4     -0.031 -0.8✓    -0.012 -0.2 
+rs1 [mkt]                                          -0.008 -0.5      +0.002 0.0     -0.020 -0.5      +0.002 0.0 
+rs3 [mkt]                                          -0.012 -0.6✓    -0.022 -0.7✓    -0.028 -0.6✓     +0.003 0.0 
+rs6 [mkt]                                          -0.007 -0.4      +0.006 0.2     -0.001 -0.0      +0.012 0.2 
+mkt200 [mkt]                                             n/a             n/a             n/a             n/a   
+mktRet20 [mkt]                                      +0.021 0.2     -0.011 -0.1     -0.000 -0.0      +0.005 0.0 
+xs.mom3R [xs]                                      -0.017 -0.9     -0.020 -0.6     -0.009 -0.2     -0.005 -0.1 
+xs.mom6R [xs]                                       +0.006 0.3      +0.003 0.1      +0.001 0.0      +0.022 0.3 
+xs.rs3R [xs]                                       -0.012 -0.6✓    -0.022 -0.7✓    -0.028 -0.6✓     +0.003 0.0 
+xs.secMom3 [xs]                                          n/a             n/a             n/a             n/a   
+xs.secMom3R [xs]                                         n/a             n/a             n/a             n/a   
 xs.breadth50 [xs]                                        n/a             n/a             n/a             n/a   
-f.swing: EMA # above EMA #                          +0.005 0.5✓     +0.006 0.3✓     +0.007 0.3✓     +0.013 0.4✓
-f.swing: Price above # EMA                         -0.003 -0.3      +0.003 0.2      +0.008 0.3✓     +0.013 0.4✓
-f.swing: MACD momentum rising                      -0.010 -1.3✓    -0.003 -0.2     -0.001 -0.1     -0.002 -0.1 
-f.swing: RSI # in bullish zone                      +0.008 1.0✓    -0.000 -0.0      +0.003 0.2✓     +0.002 0.1 
-f.swing: Supertrend bullish                         +0.000 0.0      +0.006 0.4      +0.013 0.6✓     +0.017 0.6✓
-f.swing: Volume # average on an up day             -0.010 -1.6✓    -0.004 -0.4✓    -0.002 -0.2      +0.001 0.0 
-f.swing: Closed above #-day high                   -0.006 -0.9✓    -0.002 -0.2      +0.003 0.2✓     +0.006 0.3✓
-f.swing: Above # EMA (trend support)                +0.005 0.4✓     +0.008 0.4✓     +0.011 0.4✓     +0.020 0.6✓
-f.short: # EMA above # EMA                          +0.014 1.1✓     +0.011 0.5✓     +0.012 0.4✓     +0.021 0.6✓
-f.short: Price above # EMA                          +0.005 0.4✓     +0.008 0.4✓     +0.011 0.4✓     +0.020 0.6✓
-f.short: ADX #: strong uptrend                      +0.000 0.0✓     +0.005 0.3✓     +0.008 0.3✓     +0.014 0.5✓
-f.short: +# in # month                              +0.001 0.1      +0.005 0.3      +0.004 0.2✓     +0.007 0.3✓
-f.short: MACD above signal                         -0.006 -0.7✓     +0.000 0.0      +0.004 0.2      +0.003 0.1 
-f.short: #-day breakout                            -0.006 -0.9✓    -0.002 -0.2      +0.003 0.2✓     +0.006 0.3✓
-f.short: RSI supports trend                         +0.002 0.2✓     +0.000 0.0      +0.005 0.2✓     +0.009 0.3✓
-f.medium: # EMA above # EMA                         +0.022 1.6✓     +0.030 1.3✓     +0.042 1.4✓     +0.055 1.4✓
-f.medium: Above #-week average                      +0.017 1.3✓     +0.024 1.1✓     +0.033 1.1✓     +0.046 1.2✓
-f.medium: #-week average rising                     +0.021 1.6✓     +0.025 1.1✓     +0.033 1.1✓     +0.046 1.2✓
-f.medium: # in # months                             +0.016 1.3✓     +0.023 1.1✓     +0.023 0.8✓     +0.039 1.0✓
-f.medium: Upper part of #-week range                +0.026 2.0✓     +0.038 1.8✓     +0.048 1.7✓     +0.067 1.9✓
-f.medium: Trend strength confirmed                  +0.000 0.0✓     +0.005 0.3✓     +0.008 0.3✓     +0.014 0.5✓
-f.long: Above # EMA                                 +0.020 1.5✓     +0.030 1.3✓     +0.040 1.3✓     +0.053 1.4✓
-f.long: Golden-cross structure (# > #)              +0.024 1.8✓     +0.034 1.5✓     +0.048 1.6✓     +0.059 1.5✓
-f.long: # EMA rising                                +0.022 1.7✓     +0.030 1.3✓     +0.044 1.5✓     +0.055 1.4✓
-f.long: # over # year                               +0.031 2.5✓     +0.047 2.2✓     +0.056 2.0✓     +0.059 1.5✓
-f.long: Near #-week high                            +0.026 2.2✓     +0.040 2.0✓     +0.049 1.9✓     +0.064 2.2✓
-f.swing: Active bullish setup (SMC / VCP / t        +0.018 1.9✓     +0.023 1.5✓     +0.031 1.5✓     +0.035 1.3✓
-f.short: Active bullish setup (SMC / VCP / t        +0.018 1.9✓     +0.023 1.5✓     +0.031 1.5✓     +0.035 1.3✓
-f.medium: Active bullish setup (SMC / VCP /         +0.018 1.9✓     +0.023 1.5✓     +0.031 1.5✓     +0.035 1.3✓
-f.short: # in # month                               +0.007 0.7✓     +0.006 0.3✓     +0.011 0.4✓     +0.012 0.4✓
-f.medium: +# in # months                            +0.015 1.3✓     +0.022 1.2✓     +0.023 1.0✓     +0.045 1.5✓
-f.long: +# over # year                              +0.030 2.8✓     +0.046 2.4✓     +0.057 2.3✓     +0.066 2.1✓
-f.swing: Volume NaN× average on an up day                n/a             n/a             n/a             n/a   
+f.swing: EMA # above EMA #                         -0.007 -0.4     -0.010 -0.3     -0.039 -0.9✓    -0.003 -0.1 
+f.swing: Price above # EMA                         -0.011 -0.6✓    -0.010 -0.3     -0.033 -0.8✓    -0.005 -0.1 
+f.swing: MACD momentum rising                      -0.009 -0.6✓    -0.002 -0.1     -0.003 -0.1     -0.002 -0.0 
+f.swing: RSI # in bullish zone                     -0.004 -0.2     -0.025 -1.0✓    -0.043 -1.3✓    -0.022 -0.4✓
+f.swing: Supertrend bullish                        -0.013 -0.8✓    -0.010 -0.4     -0.022 -0.5✓     +0.002 0.0 
+f.swing: Volume # average on an up day             -0.006 -0.5✓    -0.001 -0.1     -0.002 -0.0     -0.000 -0.0 
+f.swing: Closed above #-day high                   -0.020 -1.5✓    -0.012 -0.5✓    -0.009 -0.3✓     +0.001 0.0✓
+f.swing: Above # EMA (trend support)               -0.015 -0.8✓    -0.020 -0.6✓    -0.043 -1.0✓    -0.002 -0.0 
+f.short: # EMA above # EMA                         -0.013 -0.6✓    -0.025 -0.8✓    -0.039 -0.8✓     +0.004 0.1 
+f.short: Price above # EMA                         -0.015 -0.8✓    -0.020 -0.6✓    -0.043 -1.0✓    -0.002 -0.0 
+f.short: ADX #: strong uptrend                     -0.012 -0.7✓    -0.013 -0.4     -0.045 -1.1✓    -0.014 -0.3 
+f.short: +# in # month                             -0.009 -0.6     -0.016 -0.6     -0.037 -1.0✓    -0.021 -0.4✓
+f.short: MACD above signal                          +0.000 0.0      +0.013 0.5      +0.005 0.1     -0.001 -0.0 
+f.short: #-day breakout                            -0.020 -1.5✓    -0.012 -0.5✓    -0.009 -0.3✓     +0.001 0.0✓
+f.short: RSI supports trend                        -0.010 -0.6     -0.022 -0.8✓    -0.048 -1.3✓    -0.020 -0.4✓
+f.medium: # EMA above # EMA                        -0.012 -0.7✓    -0.012 -0.4     -0.002 -0.0      +0.015 0.2 
+f.medium: Above #-week average                     -0.018 -0.9✓    -0.020 -0.6     -0.028 -0.6✓     +0.010 0.2 
+f.medium: #-week average rising                    -0.016 -0.8✓    -0.020 -0.6     -0.017 -0.3      +0.012 0.2 
+f.medium: +# in # months                           -0.008 -0.5      +0.005 0.2     -0.011 -0.3      +0.028 0.4 
+f.medium: Upper part of #-week range               -0.010 -0.5     -0.004 -0.1     -0.005 -0.1      +0.027 0.4 
+f.medium: Trend strength confirmed                 -0.012 -0.7✓    -0.013 -0.4     -0.045 -1.1✓    -0.014 -0.3 
+f.long: Above # EMA                                -0.017 -0.9✓    -0.015 -0.5     -0.020 -0.4✓     +0.012 0.2 
+f.long: Golden-cross structure (# > #)             -0.009 -0.5     -0.008 -0.2      +0.001 0.0      +0.012 0.2 
+f.long: # EMA rising                               -0.011 -0.6✓    -0.014 -0.4      +0.001 0.0      +0.012 0.2 
+f.long: # over # year                               +0.011 0.6      +0.016 0.4      +0.001 0.0     -0.001 -0.0 
+f.long: Near #-week high                           -0.004 -0.2      +0.001 0.0      +0.011 0.3      +0.036 0.6 
+f.short: # in # month                              -0.011 -0.6     -0.011 -0.3     -0.023 -0.5✓    -0.003 -0.1 
+f.medium: # in # months                            -0.006 -0.3✓     +0.007 0.2     -0.002 -0.0      +0.005 0.1 
+f.swing: Active bullish setup (SMC / VCP / t        +0.005 0.3     -0.001 -0.0     -0.005 -0.1      +0.016 0.3 
+f.short: Active bullish setup (SMC / VCP / t        +0.005 0.3     -0.001 -0.0     -0.005 -0.1      +0.016 0.3 
+f.medium: Active bullish setup (SMC / VCP /         +0.005 0.3     -0.001 -0.0     -0.005 -0.1      +0.016 0.3 
+f.long: +# over # year                              +0.003 0.2      +0.006 0.2      +0.004 0.1      +0.021 0.4 
 
 ==================== ALGORITHMS (multi-algorithm ensemble) ====================
 A rule engine · B ridge (lin) · C boosted trees (depth 3, ≤150 trees, lr 0.05, min leaf 200, row subsample 0.5) · D time-series momentum (12-1 & 6-1 / vol, trend filter) · E pullback in uptrend (RSI2, 3-day drop, > rising 200 EMA) · F trend template (8 checks + contraction + breakout volume) · G low-vol quality trend (R² of log price, ATR%, gap-downs) · H accumulation (CMF, up/down volume, acc/dist days)
@@ -398,105 +385,105 @@ Columns per fold (F1 | F2 test): IC = OOS rank-IC vs forward ATR return · top =
 
 -- SWING · 10 trading days · B = lin (app model) --
    algo                     IC F1 | F2       top a.c. F1 | F2   hit F1|F2  stab F1   train IC F1|F2   weight F1|F2
-   A Rule engine            +0.006 | +0.002   +0.14% |  -0.41%  27%|24%    5.4 / 13  -0.003 | -0.002   0.00 | 0.00
-   B Ridge model            +0.043 | +0.051   +0.58% |  +0.46%  27%|29%    4.8 / 12  +0.012 | +0.024   0.20 | 0.17
-   C Boosted trees          +0.043 | +0.048   +0.76% |  +0.71%  31%|29%    2.7 /  7  +0.022 | +0.041   0.20 | 0.17
-   D Time-series momentum   +0.040 | +0.043   +0.43% |  +0.37%  28%|29%    0.8 /  2  +0.009 | +0.022   0.20 | 0.17
-   E Pullback in uptrend    +0.020 | +0.019   +0.13% |  -0.11%  25%|25%    4.7 / 10  -0.007 | +0.011   0.00 | 0.17
-   F Trend template         +0.033 | +0.035   +0.47% |  +0.41%  29%|28%    1.3 /  3  +0.001 | +0.014   0.20 | 0.17
-   G Low-vol quality trend  +0.019 | +0.019   -0.02% |  -0.29%  27%|26%    0.5 /  1  +0.026 | +0.012   0.20 | 0.17
-   H Accumulation           +0.002 | +0.002   +0.32% |  -0.08%  27%|25%    1.7 /  4  -0.013 | -0.015   0.00 | 0.00
-   ENSEMBLE (eq | eq)       +0.051 | +0.049   +0.60% |  +0.36%  29%|29%    2.0 /  5  inner IC eq +0.026/+0.035 stack(cf) +0.017/+0.030 · C trees 150/150
-   baseline: fold ridge (OOS) +0.043 | +0.051   +0.58% |  +0.46%  27%|29%    4.8 / 12  
-   current app (champion)   +0.041 | +0.037   +0.74% |  +0.44%  29%|27%    1.3 /  4  in-sample on test years — shown, not gated on
+   A Rule engine            -0.015 | -0.027   -0.28% |  -0.88%  26%|22%    5.2 / 13  -0.008 | -0.025   0.00 | 0.00
+   B Ridge model            -0.012 | +0.036   -0.05% |  +0.42%  26%|29%    2.6 /  7  -0.008 | -0.019   0.00 | 0.00
+   C Boosted trees          +0.010 | -0.005   +0.04% |  +0.14%  28%|29%    2.5 /  6  +0.009 | -0.005   0.33 | 0.00
+   D Time-series momentum   +0.016 | -0.029   -0.03% |  -0.48%  26%|25%    0.8 /  2  -0.015 | +0.016   0.00 | 1.00
+   E Pullback in uptrend    -0.005 | -0.020   -0.13% |  -0.37%  28%|27%    4.1 /  9  +0.001 | -0.002   0.33 | 0.00
+   F Trend template         -0.011 | -0.056   -0.03% |  -0.33%  26%|23%    1.2 /  3  -0.051 | -0.013   0.00 | 0.00
+   G Low-vol quality trend  -0.011 | -0.027   -0.12% |  -0.29%  27%|26%    0.4 /  1  +0.017 | -0.027   0.33 | 0.00
+   H Accumulation           -0.025 | -0.045   -0.17% |  -0.33%  25%|22%    1.6 /  4  -0.047 | -0.031   0.00 | 0.00
+   ENSEMBLE (eq | eq)       -0.006 | -0.029   -0.03% |  -0.48%  29%|25%    3.2 /  8  inner IC eq +0.024/+0.016 stack(cf) -0.033/  n/a  · C trees 100/150
+   baseline: fold ridge (OOS) -0.012 | +0.036   -0.05% |  +0.42%  26%|29%    2.6 /  7  
+   current app (champion)   +0.001 | -0.043   +0.22% |  -0.41%  26%|22%    1.3 /  4  in-sample on test years — shown, not gated on
    correlation of scores (mean per-day Spearman, F1 test):      A     B     C     D     E     F     G     H
-      A                                                        1  0.01 -0.01  0.20 -0.16  0.48  0.19  0.62
-      B                                                     0.01     1  0.35  0.26  0.34  0.24  0.27  0.09
-      C                                                    -0.01  0.35     1  0.19  0.15  0.15  0.13 -0.06
-      D                                                     0.20  0.26  0.19     1  0.47  0.86  0.78  0.28
-      E                                                    -0.16  0.34  0.15  0.47     1  0.39  0.40  0.09
-      F                                                     0.48  0.24  0.15  0.86  0.39     1  0.72  0.50
-      G                                                     0.19  0.27  0.13  0.78  0.40  0.72     1  0.24
-      H                                                     0.62  0.09 -0.06  0.28  0.09  0.50  0.24     1
-   engine parity (E.algoEval / E.agreeOf / E.ensOf on reconstructed frames vs research, production models, bar n and n−1): 502 rows, all match
-   GATE swing: FAIL · F2 IC +0.049 ≤ +0.051 · F2 top +0.36% ≤ +0.46% · fold runtime 31s / 38s
+      A                                                        1 -0.19 -0.09  0.17 -0.17  0.47  0.16  0.63
+      B                                                    -0.19     1  0.42 -0.63 -0.10 -0.59 -0.55 -0.20
+      C                                                    -0.09  0.42     1 -0.24 -0.01 -0.25 -0.29 -0.15
+      D                                                     0.17 -0.63 -0.24     1  0.46  0.85  0.83  0.29
+      E                                                    -0.17 -0.10 -0.01  0.46     1  0.39  0.43  0.11
+      F                                                     0.47 -0.59 -0.25  0.85  0.39     1  0.75  0.54
+      G                                                     0.16 -0.55 -0.29  0.83  0.43  0.75     1  0.30
+      H                                                     0.63 -0.20 -0.15  0.29  0.11  0.54  0.30     1
+   engine parity (E.algoEval / E.agreeOf / E.ensOf on reconstructed frames vs research, production models, bar n and n−1): 504 rows, all match
+   GATE swing: FAIL · F1 IC -0.006 ≤ -0.012 · F1 stability p90 8 > current 4 + 1 · F2 IC -0.029 ≤ +0.036 · F2 top -0.48% ≤ +0.42% · F1 t -0.2 < 1.5 · fold runtime 3s / 5s
 
 -- SHORT · 30 trading days · B = lin (app model) --
    algo                     IC F1 | F2       top a.c. F1 | F2   hit F1|F2  stab F1   train IC F1|F2   weight F1|F2
-   A Rule engine            +0.008 | -0.004   +1.04% |  +1.69%  27%|27%    3.6 /  9  +0.002 | -0.009   0.25 | 0.00
-   B Ridge model            +0.063 | +0.067   +2.21% |  +3.84%  33%|33%    1.6 /  4  -0.005 | +0.023   0.00 | 0.17
-   C Boosted trees          +0.054 | +0.083   +1.94% |  +4.13%  33%|34%    1.5 /  4  -0.018 | +0.015   0.00 | 0.17
-   D Time-series momentum   +0.066 | +0.050   +1.88% |  +2.71%  31%|31%    0.7 /  2  +0.008 | +0.035   0.25 | 0.17
-   E Pullback in uptrend    +0.031 | +0.028   +0.88% |  +1.40%  28%|28%    3.8 /  9  +0.001 | +0.020   0.25 | 0.17
-   F Trend template         +0.063 | +0.045   +2.19% |  +3.16%  32%|32%    1.3 /  3  -0.007 | +0.031   0.00 | 0.17
-   G Low-vol quality trend  +0.032 | +0.001   +0.45% |  +0.45%  28%|26%    0.4 /  1  +0.027 | +0.030   0.25 | 0.17
-   H Accumulation           +0.010 | +0.010   +1.29% |  +1.65%  28%|26%    1.4 /  3  -0.004 | -0.029   0.00 | 0.00
-   ENSEMBLE (eq | eq)       +0.048 | +0.060   +1.49% |  +3.28%  30%|33%    2.1 /  5  inner IC eq +0.014/+0.043 stack(cf) -0.031/-0.022 · C trees 125/100
-   baseline: fold ridge (OOS) +0.063 | +0.067   +2.21% |  +3.84%  33%|33%    1.6 /  4  
-   current app (champion)   +0.078 | +0.046   +2.53% |  +3.26%  31%|31%    1.4 /  4  in-sample on test years — shown, not gated on
+   A Rule engine            -0.014 | -0.034   +0.49% |  +0.52%  26%|24%    3.3 /  8  -0.011 | -0.043   0.00 | 0.00
+   B Ridge model            +0.029 | -0.048   +0.64% |  -0.67%  29%|22%    1.9 /  4  -0.112 | +0.036   0.00 | 0.17
+   C Boosted trees          +0.025 | -0.034   +0.41% |  +0.77%  27%|24%    1.2 /  3  -0.010 | +0.011   0.00 | 0.17
+   D Time-series momentum   +0.029 | -0.060   +0.18% |  -0.25%  26%|23%    0.6 /  1  -0.038 | +0.049   0.00 | 0.17
+   E Pullback in uptrend    +0.006 | -0.040   +0.06% |  -0.61%  29%|23%    2.8 /  6  -0.020 | +0.036   0.00 | 0.17
+   F Trend template         +0.007 | -0.074   +0.24% |  -0.04%  28%|26%    1.0 /  2  -0.076 | +0.007   0.00 | 0.17
+   G Low-vol quality trend  +0.008 | -0.047   +0.04% |  -0.35%  24%|22%    0.3 /  1  +0.024 | +0.015   1.00 | 0.17
+   H Accumulation           -0.020 | -0.020   +0.23% |  +0.64%  24%|24%    1.1 /  2  -0.074 | -0.057   0.00 | 0.00
+   ENSEMBLE (eq | eq)       +0.008 | -0.096   +0.04% |  -1.15%  24%|22%    0.3 /  1  inner IC eq +0.024/+0.046 stack(cf)   n/a /+0.009 · C trees 150/125
+   baseline: fold ridge (OOS) +0.029 | -0.048   +0.64% |  -0.67%  29%|22%    1.9 /  4  
+   current app (champion)   +0.007 | -0.079   +0.46% |  +0.02%  25%|22%    1.4 /  5  in-sample on test years — shown, not gated on
    correlation of scores (mean per-day Spearman, F1 test):      A     B     C     D     E     F     G     H
-      A                                                        1  0.10 -0.06  0.15 -0.19  0.41  0.13  0.56
-      B                                                     0.10     1  0.34  0.36  0.18  0.37  0.33  0.12
-      C                                                    -0.06  0.34     1  0.24  0.09  0.17  0.13 -0.08
-      D                                                     0.15  0.36  0.24     1  0.48  0.86  0.78  0.28
-      E                                                    -0.19  0.18  0.09  0.48     1  0.40  0.41  0.10
-      F                                                     0.41  0.37  0.17  0.86  0.40     1  0.71  0.50
-      G                                                     0.13  0.33  0.13  0.78  0.41  0.71     1  0.23
-      H                                                     0.56  0.12 -0.08  0.28  0.10  0.50  0.23     1
-   engine parity (E.algoEval / E.agreeOf / E.ensOf on reconstructed frames vs research, production models, bar n and n−1): 502 rows, all match
-   GATE short: FAIL · F1 IC +0.048 ≤ +0.063 · F1 top +1.49% ≤ +2.21% · F2 IC +0.060 ≤ +0.067 · F2 top +3.28% ≤ +3.84% · F1 t 1.5 < 1.5 · fold runtime 24s / 26s
+      A                                                        1  0.20 -0.04  0.11 -0.20  0.39  0.11  0.54
+      B                                                     0.20     1  0.49 -0.21 -0.19 -0.15 -0.21 -0.07
+      C                                                    -0.04  0.49     1 -0.15 -0.08 -0.17 -0.23 -0.15
+      D                                                     0.11 -0.21 -0.15     1  0.48  0.85  0.83  0.30
+      E                                                    -0.20 -0.19 -0.08  0.48     1  0.41  0.45  0.12
+      F                                                     0.39 -0.15 -0.17  0.85  0.41     1  0.75  0.54
+      G                                                     0.11 -0.21 -0.23  0.83  0.45  0.75     1  0.30
+      H                                                     0.54 -0.07 -0.15  0.30  0.12  0.54  0.30     1
+   engine parity (E.algoEval / E.agreeOf / E.ensOf on reconstructed frames vs research, production models, bar n and n−1): 504 rows, all match
+   GATE short: FAIL · F1 IC +0.008 ≤ +0.029 · F1 top +0.04% ≤ +0.64% · F2 IC -0.096 ≤ -0.048 · F2 top -1.15% ≤ -0.67% · F1 t 0.2 < 1.5 · fold runtime 3s / 4s
 
 -- MEDIUM · 60 trading days · B = 5-bar smoothed ridge fitted here (stored as ens.medium.lin) --
    algo                     IC F1 | F2       top a.c. F1 | F2   hit F1|F2  stab F1   train IC F1|F2   weight F1|F2
-   A Rule engine            +0.084 | +0.073   +4.87% |  +7.46%  33%|33%    1.8 /  4  -0.019 | +0.012   0.00 | 0.17
-   B Ridge model            +0.083 | +0.099   +3.82% |  +6.09%  29%|32%    0.7 /  2  -0.034 | +0.023   0.00 | 0.17
-   C Boosted trees          +0.104 | +0.101   +4.05% |  +6.72%  29%|31%    1.1 /  3  +0.018 | -0.012   0.50 | 0.00
-   D Time-series momentum   +0.084 | +0.064   +3.74% |  +5.64%  29%|29%    0.8 /  2  -0.024 | +0.026   0.00 | 0.17
-   E Pullback in uptrend    +0.034 | +0.015   +1.62% |  +2.51%  24%|24%    4.3 / 10  -0.018 | +0.025   0.00 | 0.17
-   F Trend template         +0.082 | +0.071   +3.99% |  +7.19%  32%|33%    1.6 /  4  -0.027 | +0.017   0.00 | 0.17
-   G Low-vol quality trend  +0.045 | -0.008   +0.90% |  +0.57%  24%|20%    0.5 /  1  +0.009 | +0.039   0.50 | 0.17
-   H Accumulation           +0.024 | +0.045   +3.46% |  +6.17%  27%|28%    1.6 /  4  -0.028 | -0.055   0.00 | 0.00
-   ENSEMBLE (eq | eq)       +0.094 | +0.073   +2.98% |  +6.69%  29%|31%    0.9 /  2  inner IC eq +0.019/+0.033 stack(cf) -0.027/-0.012 · C trees 25/100
-   baseline: rule (= app)   +0.084 | +0.073   +4.87% |  +7.46%  33%|33%    1.8 /  4  
-   current app (champion)   +0.084 | +0.073   +4.87% |  +7.46%  33%|33%    1.8 /  4  
+   A Rule engine            +0.013 | -0.099   +0.17% |  -0.99%  21%|15%    1.6 /  4  -0.079 | +0.020   0.00 | 0.14
+   B Ridge model            +0.098 | -0.033   +1.13% |  +0.60%  24%|20%    2.0 /  5  -0.147 | +0.003   0.00 | 0.14
+   C Boosted trees          +0.073 | -0.046   +1.39% |  +0.67%  28%|24%    1.4 /  3  -0.067 | +0.010   0.00 | 0.14
+   D Time-series momentum   +0.040 | -0.109   +0.47% |  -0.63%  21%|15%    0.8 /  2  -0.058 | +0.077   0.00 | 0.14
+   E Pullback in uptrend    +0.029 | -0.053   +0.40% |  -0.98%  22%|14%    4.2 / 10  -0.038 | +0.058   0.00 | 0.14
+   F Trend template         +0.009 | -0.107   -0.61% |  -1.94%  21%|13%    1.5 /  4  -0.101 | +0.025   0.00 | 0.14
+   G Low-vol quality trend  +0.031 | -0.126   -0.13% |  -1.50%  20%|12%    0.5 /  1  +0.023 | +0.087   1.00 | 0.14
+   H Accumulation           -0.042 | -0.009   -0.40% |  +0.24%  22%|18%    1.6 /  4  -0.132 | -0.084   0.00 | 0.00
+   ENSEMBLE (stack | eq)    +0.031 | -0.128   -0.13% |  -1.42%  20%|14%    0.5 /  1  inner IC eq +0.023/+0.053 stack(cf) +0.023/-0.036 · C trees 50/150
+   baseline: rule (= app)   +0.013 | -0.099   +0.17% |  -0.99%  21%|15%    1.6 /  4  
+   current app (champion)   +0.013 | -0.099   +0.17% |  -0.99%  21%|15%    1.6 /  4  
    correlation of scores (mean per-day Spearman, F1 test):      A     B     C     D     E     F     G     H
-      A                                                        1  0.30  0.36  0.86  0.37  0.93  0.75  0.55
-      B                                                     0.30     1  0.65  0.33  0.17  0.33  0.30  0.11
-      C                                                     0.36  0.65     1  0.46  0.17  0.42  0.31  0.10
-      D                                                     0.86  0.33  0.46     1  0.47  0.85  0.78  0.26
-      E                                                     0.37  0.17  0.17  0.47     1  0.38  0.40  0.08
-      F                                                     0.93  0.33  0.42  0.85  0.38     1  0.71  0.50
-      G                                                     0.75  0.30  0.31  0.78  0.40  0.71     1  0.22
-      H                                                     0.55  0.11  0.10  0.26  0.08  0.50  0.22     1
-   engine parity (E.algoEval / E.agreeOf / E.ensOf on reconstructed frames vs research, production models, bar n and n−1): 502 rows, all match
-   GATE medium: FAIL · F1 top +2.98% ≤ +4.87% · F2 IC +0.073 ≤ +0.073 · F2 top +6.69% ≤ +7.46% · fold runtime 12s / 24s
+      A                                                        1 -0.24 -0.25  0.85  0.39  0.94  0.79  0.58
+      B                                                    -0.24     1  0.58 -0.16 -0.07 -0.20 -0.16 -0.23
+      C                                                    -0.25  0.58     1 -0.12 -0.10 -0.18 -0.21 -0.20
+      D                                                     0.85 -0.16 -0.12     1  0.47  0.84  0.83  0.28
+      E                                                     0.39 -0.07 -0.10  0.47     1  0.40  0.45  0.11
+      F                                                     0.94 -0.20 -0.18  0.84  0.40     1  0.74  0.54
+      G                                                     0.79 -0.16 -0.21  0.83  0.45  0.74     1  0.29
+      H                                                     0.58 -0.23 -0.20  0.28  0.11  0.54  0.29     1
+   engine parity (E.algoEval / E.agreeOf / E.ensOf on reconstructed frames vs research, production models, bar n and n−1): 504 rows, all match
+   GATE medium: FAIL · F1 top -0.13% ≤ +0.17% · F2 IC -0.128 ≤ -0.099 · F2 top -1.42% ≤ -0.99% · F1 t 0.4 < 1.5 · fold runtime 2s / 4s
 
 -- LONG · 120 trading days · B = 5-bar smoothed ridge fitted here (stored as ens.long.lin) --
    algo                     IC F1 | F2       top a.c. F1 | F2   hit F1|F2  stab F1   train IC F1|F2   weight F1|F2
-   A Rule engine            +0.105 | +0.085   +9.79% | +17.63%  19%|23%    1.1 /  3  -0.049 | +0.010   0.00 | 0.00
-   B Ridge model            +0.129 | +0.146  +11.06% | +13.19%  21%|27%    1.0 /  2  -0.039 | +0.008   0.00 | 0.00
-   C Boosted trees          +0.114 | +0.138  +11.87% | +12.72%  21%|24%    1.0 /  3  +0.186 | +0.025   0.50 | 0.28
-   D Time-series momentum   +0.103 | +0.069   +8.11% | +13.08%  16%|19%    0.9 /  2  -0.038 | +0.024   0.00 | 0.00
-   E Pullback in uptrend    +0.046 | +0.007   +5.35% |  +6.85%  16%|18%    4.5 / 10  -0.017 | +0.029   0.00 | 0.00
-   F Trend template         +0.098 | +0.074   +8.30% | +19.18%  20%|25%    1.7 /  5  -0.019 | +0.010   0.00 | 0.00
-   G Low-vol quality trend  +0.078 | -0.010   +3.89% |  +3.41%  14%|10%    0.6 /  1  -0.044 | +0.066   0.00 | 0.72
-   H Accumulation           +0.018 | +0.002   +7.07% | +11.48%  17%|17%    1.7 /  4  +0.033 | -0.054   0.50 | 0.00
-   ENSEMBLE (eq | stack)    +0.083 | +0.039  +10.36% |  +7.28%  20%|15%    1.5 /  4  inner IC eq +0.167/+0.039 stack(cf) +0.152/+0.086 · C trees 50/25
-   baseline: rule (= app)   +0.105 | +0.085   +9.79% | +17.63%  19%|23%    1.1 /  3  
-   current app (champion)   +0.105 | +0.085   +9.79% | +17.63%  19%|23%    1.1 /  3  
+   A Rule engine            +0.031 | -0.160   +0.21% |  -0.65%  12%| 3%    1.0 /  2  -0.105 | +0.017   0.00 | 0.20
+   B Ridge model            +0.126 | -0.160   +4.55% |  -0.65%  19%| 3%    1.5 /  3  -0.149 | -0.032   0.00 | 0.00
+   C Boosted trees          +0.110 | +0.013   +3.49% |  +2.66%  13%|12%    1.2 /  3  +0.054 | -0.014   1.00 | 0.00
+   D Time-series momentum   +0.046 | -0.157   +0.21% |  -3.82%  11%| 3%    0.8 /  2  -0.080 | +0.042   0.00 | 0.20
+   E Pullback in uptrend    +0.021 | -0.128   +1.89% |  -3.51%  12%| 3%    4.2 / 10  -0.053 | +0.053   0.00 | 0.20
+   F Trend template         +0.043 | -0.150   +0.64% |  -2.33%  15%| 1%    1.6 /  4  -0.075 | +0.033   0.00 | 0.20
+   G Low-vol quality trend  +0.045 | -0.190   +0.45% |  -3.52%  12%| 3%    0.5 /  1  -0.046 | +0.109   0.00 | 0.20
+   H Accumulation           -0.030 | -0.094   +1.01% |  -2.88%  13%| 3%    1.6 /  4  -0.050 | -0.050   0.00 | 0.00
+   ENSEMBLE (eq | eq)       +0.110 | -0.181   +3.49% |  -3.33%  13%| 3%    1.2 /  3  inner IC eq +0.054/+0.056 stack(cf)   n/a /  n/a  · C trees 125/25
+   baseline: rule (= app)   +0.031 | -0.160   +0.21% |  -0.65%  12%| 3%    1.0 /  2  
+   current app (champion)   +0.031 | -0.160   +0.21% |  -0.65%  12%| 3%    1.0 /  2  
    correlation of scores (mean per-day Spearman, F1 test):      A     B     C     D     E     F     G     H
-      A                                                        1  0.62  0.51  0.92  0.41  0.93  0.74  0.41
-      B                                                     0.62     1  0.89  0.58  0.24  0.59  0.36  0.28
-      C                                                     0.51  0.89     1  0.49  0.22  0.47  0.30  0.21
-      D                                                     0.92  0.58  0.49     1  0.47  0.85  0.77  0.26
-      E                                                     0.41  0.24  0.22  0.47     1  0.38  0.40  0.07
-      F                                                     0.93  0.59  0.47  0.85  0.38     1  0.71  0.49
-      G                                                     0.74  0.36  0.30  0.77  0.40  0.71     1  0.22
-      H                                                     0.41  0.28  0.21  0.26  0.07  0.49  0.22     1
+      A                                                        1  0.25  0.17  0.92  0.42  0.92  0.78  0.45
+      B                                                     0.25     1  0.56  0.25  0.17  0.26  0.24  0.17
+      C                                                     0.17  0.56     1  0.18  0.12  0.18  0.03  0.06
+      D                                                     0.92  0.25  0.18     1  0.47  0.84  0.83  0.29
+      E                                                     0.42  0.17  0.12  0.47     1  0.38  0.44  0.11
+      F                                                     0.92  0.26  0.18  0.84  0.38     1  0.74  0.54
+      G                                                     0.78  0.24  0.03  0.83  0.44  0.74     1  0.30
+      H                                                     0.45  0.17  0.06  0.29  0.11  0.54  0.30     1
    engine parity (E.algoEval / E.agreeOf / E.ensOf on reconstructed frames vs research, production models, bar n and n−1): 502 rows, all match
-   GATE long: FAIL · F1 IC +0.083 ≤ +0.105 · F2 IC +0.039 ≤ +0.085 · F2 top +7.28% ≤ +17.63% · fold runtime 9s / 11s
+   GATE long: FAIL · F2 IC -0.181 ≤ -0.160 · F2 top -3.33% ≤ -0.65% · F2 stability p90 4 > current 2 + 1 · F1 t 1.3 < 1.5 · fold runtime 2s / 2s
 
-ensemble runtime 251s
+ensemble runtime 37s
 
 ==================== CONVICTION (🎯 high conviction) ====================
 Rule grid per horizon (pre-declared): app score ≥ BUY 58 / top 10 / 5 / 2 % cut (score value from the TRAIN rows) + at most 2 of: neighbour horizon(s) ≥ 58 · close>E50>E200 (or also E20>E50) · Nifty > 200 EMA · 20d turnover ≥ ₹10 / ₹50 Cr · ≤3 ATR from E20 & RSI<75
@@ -507,164 +494,163 @@ Score = the score the app will show: the adopted ensemble's fold score where thi
 
 -- SWING · 10 trading days · score source: current app score (model.json as loaded) · agreement family on --
    fold  set               n   /mo  hit   lo   G   up     avg     med  worst5%   rule (picked on train)
-   F1    train (pick)    624     -  39%  35%  54  62%  +1.52%  +1.74%   -8.32%   swing score ≥ 84 (top 2%) + short ≥ 58 + ≥ 6 algorithms agree  [172/172 rules feasible]
-   F1    TEST rule        83   4.5  30%  20%  29  64%  +0.59%  +0.61%   -7.77%
-   F1    TEST BUY≥58    6224 334.1  28%  25%  39  49%  -0.07%  -1.36%   -6.82%
-   F1    TEST all      15178 814.8  26%  21%  39  46%  -0.25%  -2.05%   -6.60%
-   F2    train (pick)    833     -  39%  34%  74  62%  +1.35%  +1.77%   -8.64%   swing score ≥ 84 (top 2%) + ≤3 ATR from E20 & RSI<75 + ≥ 6 algorithms agree  [172/172 rules feasible]
-   F2    TEST rule        66   7.3  26%  13%  17  58%  -0.31%  -2.56%   -8.24%
-   F2    TEST BUY≥58    2917 320.6  27%  22%  20  48%  -0.07%  -1.81%   -7.14%
-   F2    TEST all       7471 821.0  31%  22%  19  47%  +0.27%  -1.45%   -6.80%
-   prod  in-sample      1212     -  36%  32%  77  61%  +1.16%  +1.25%   -8.54%   swing score ≥ 83 (top 2%) + Nifty>200EMA + ≤3 ATR from E20 & RSI<75
-   DECISION 🎯 OFF · F1: hit 30% vs BUY 28% ✓, avg +0.59% vs -0.07% ✓, n 83 · F2: hit 26% vs BUY 27% ✗, avg -0.31% vs -0.07% ✗, n 66
+   F1    train (pick)    159     -  48%  41%  35  69%  +1.47%  +2.96%   -5.78%   swing score ≥ 81 (top 2%) + close>E50>E200 + Nifty>200EMA  [155/172 rules feasible]
+   F1    TEST rule        27   1.5  30%  12%  14  63%  +0.66%  +1.47%   -4.65%
+   F1    TEST BUY≥58    1066  57.5  25%  21%  39  49%  -0.31%  -1.54%   -5.18%
+   F1    TEST all       2560 138.2  27%  23%  32  54%  -0.13%  -1.26%   -5.15%
+   F2    train (pick)    158     -  50%  42%  44  74%  +2.06%  +3.38%   -5.26%   swing score ≥ 81 (top 2%) + Nifty>200EMA + ≤3 ATR from E20 & RSI<75  [171/172 rules feasible]
+   F2    TEST rule         5   0.5   0%   0%   5  40%  -1.82%  -2.67%   -4.46%
+   F2    TEST BUY≥58     451  49.2  22%  16%  20  44%  -0.71%  -2.36%   -5.56%
+   F2    TEST all       1280 139.7  25%  17%  16  47%  -0.45%  -2.06%   -5.68%
+   prod  in-sample       229     -  45%  38%  64  70%  +1.40%  +2.74%   -5.24%   swing score ≥ 80 (top 2%) + short ≥ 58 + ≤3 ATR from E20 & RSI<75
+   DECISION 🎯 OFF · F1: hit 30% vs BUY 25% ✓, avg +0.66% vs -0.31% ✓, n 27 < 30 ✗ · F2: hit 0% vs BUY 22% ✗, avg -1.82% vs -0.71% ✗, n 5 < 30 ✗
 
--- SHORT · 30 trading days · score source: learned model adopted this run (fold models / production model) · agreement family on --
+-- SHORT · 30 trading days · score source: current app score (model.json as loaded) · agreement family on --
    fold  set               n   /mo  hit   lo   G   up     avg     med  worst5%   rule (picked on train)
-   F1    train (pick)    169     -  55%  44%  17  77%  +5.53%  +8.35%  -11.63%   short score ≥ 83 (top 2%) + Nifty>200EMA + turnover ≥ ₹10 Cr  [148/172 rules feasible]
-   F1    TEST rule        23   1.3  17%   0%   7  35%  -2.13%  -5.81%  -10.43%
-   F1    TEST BUY≥58    2635 149.6  28%  23%  13  49%  +0.00%  -3.74%  -10.39%
-   F1    TEST all       5973 339.2  30%  24%  13  52%  +0.20%  -3.15%  -10.33%
-   F2    train (pick)    554     -  50%  43%  24  73%  +4.79%  +7.81%  -11.78%   short score ≥ 82 (top 2%) + close>E50>E200 & E20>E50 + Nifty>200EMA  [164/172 rules feasible]
-   F2    TEST rule         2   0.2   0%   0%   1  50%  -6.28%  -6.28%   -6.46%
-   F2    TEST BUY≥58     895 110.7  27%  16%   7  47%  -0.19%  -3.96%  -12.25%
-   F2    TEST all       2802 346.7  31%  11%   6  49%  +0.44%  -3.70%  -11.10%
-   prod  in-sample       762     -  44%  37%  32  66%  +3.89%  +5.61%  -11.74%   short score ≥ 82 (top 2%) + close>E50>E200 & E20>E50 + ≤3 ATR from E20 & RSI<75
-   DECISION 🎯 OFF · F1: hit 17% vs BUY 28% ✗, avg -2.13% vs +0.00% ✗, n 23 < 30 ✗ · F2: hit 0% vs BUY 27% ✗, avg -6.28% vs -0.19% ✗, n 2 < 30 ✗
+   F1    train (pick)    604     -  41%  33%  19  66%  +1.71%  +2.04%   -8.76%   short score ≥ 58 (BUY) + close>E50>E200 & E20>E50 + ≥ 5 algorithms agree  [121/172 rules feasible]
+   F1    TEST rule       191  10.8  23%  13%  13  51%  -0.90%  -3.47%   -8.67%
+   F1    TEST BUY≥58     335  19.0  24%  16%  13  50%  -0.41%  -2.23%   -8.88%
+   F1    TEST all       1040  59.0  30%  22%  13  54%  +0.38%  -0.94%   -8.50%
+   F2    train (pick)    358     -  42%  33%  26  66%  +1.96%  +2.90%   -7.76%   short score ≥ 66 (top 10%) + Nifty>200EMA + ≥ 5 algorithms agree  [154/172 rules feasible]
+   F2    TEST rule        12   1.4   0%   0%   3   8%  -6.49%  -7.26%  -10.44%
+   F2    TEST BUY≥58     139  16.8  15%   3%   7  43%  -1.60%  -4.08%   -9.97%
+   F2    TEST all        480  58.0  27%  11%   6  48%  -0.40%  -4.23%   -9.20%
+   prod  in-sample       633     -  37%  29%  29  60%  +1.16%  +0.46%   -8.59%   short score ≥ 58 (BUY) + Nifty>200EMA + ≥ 6 algorithms agree
+   DECISION 🎯 OFF · F1: hit 23% vs BUY 24% ✗, avg -0.90% vs -0.41% ✗, n 191 · F2: hit 0% vs BUY 15% ✗, avg -6.49% vs -1.60% ✗, n 12 < 30 ✗
 
 -- MEDIUM · 60 trading days · score source: current app score (model.json as loaded) · agreement family on --
    fold  set               n   /mo  hit   lo   G   up     avg     med  worst5%   rule (picked on train)
-   F1    train (pick)    150     -  51%  38%   9  64%  +5.77% +10.70%  -17.06%   medium score ≥ 94 (top 2%) + short & long ≥ 58 + Nifty>200EMA  [169/172 rules feasible]
-   F1    TEST rule        27   1.7  33%  16%   4  52%  +2.15%  -3.42%  -11.65%
-   F1    TEST BUY≥58    1313  81.6  25%  22%   6  51%  +1.06%  -1.66%  -17.15%
-   F1    TEST all       2760 171.5  26%  20%   6  52%  +1.87%  -1.00%  -15.01%
-   F2    train (pick)    599     -  48%  37%  12  67%  +5.49% +10.30%  -17.55%   medium score ≥ 89 (top 5%) + short & long ≥ 58 + ≥ 6 algorithms agree  [172/172 rules feasible]
-   F2    TEST rule        51   7.8  41%  21%   3  57%  +3.60%  +1.36%  -13.89%
-   F2    TEST BUY≥58     592  90.1  23%  13%   3  51%  +0.23%  -3.58%  -18.63%
-   F2    TEST all       1401 213.2  19%   8%   3  50%  -0.85%  -6.93%  -17.27%
-   prod  in-sample       846     -  44%  35%  15  64%  +4.45%  +6.76%  -18.34%   medium score ≥ 88 (top 5%) + short & long ≥ 58 + ≥ 6 algorithms agree
-   DECISION 🎯 CANDIDATE (both folds beat BUY≥58, n < 30) · F1: hit 33% vs BUY 25% ✓, avg +2.15% vs +1.06% ✓, n 27 < 30 ✗ · F2: hit 41% vs BUY 23% ✓, avg +3.60% vs +0.23% ✓, n 51 · medium score ≥ 88 (top 5%) + short & long ≥ 58 + ≥ 6 algorithms agree · OOS (worst fold F1) hit 33% (lo 16%) vs BUY≥58 25% · avg +2.15% vs +1.06% · n 27 (1.7/mo) · rule differs between folds/production (procedure validated, exact rule not)
-   engine parity (E.convEval on scan-row shape vs research): 605 rows (605 signals), all match
+   F1    train (pick)    151     -  46%  32%   9  66%  +3.57%  +5.97%  -12.94%   medium score ≥ 87 (top 10%) + short & long ≥ 58  [84/172 rules feasible]
+   F1    TEST rule        36   2.2  28%  13%   6  61%  -0.01%  -5.94%  -11.48%
+   F1    TEST BUY≥58     231  14.4  24%  11%   6  48%  -0.61%  -2.78%  -13.16%
+   F1    TEST all        480  29.8  22%  14%   6  52%  +0.60%  -0.81%  -12.13%
+   F2    train (pick)    187     -  45%  31%  12  61%  +3.41%  +5.69%  -12.70%   medium score ≥ 84 (top 10%) + short & long ≥ 58 + ≥ 6 algorithms agree  [86/172 rules feasible]
+   F2    TEST rule        14   2.1  14%   0%   3  29%  -2.84%  -8.00%  -11.93%
+   F2    TEST BUY≥58     104  15.4  14%   8%   3  40%  -3.12%  -7.65%  -14.31%
+   F2    TEST all        240  35.6  17%   8%   3  45%  -2.83%  -7.42%  -14.20%
+   prod  in-sample       155     -  43%  30%  15  69%  +2.61%  +4.37%  -12.83%   medium score ≥ 90 (top 5%)
+   DECISION 🎯 OFF · F1: hit 28% vs BUY 24% ✓, avg -0.01% vs -0.61% ✓, n 36 · F2: hit 14% vs BUY 14% ✗, avg -2.84% vs -3.12% ✓, n 14 < 30 ✗
 
 -- LONG · 120 trading days · score source: current app score (model.json as loaded) · agreement family on --
    fold  set               n   /mo  hit   lo   G   up     avg     med  worst5%   rule (picked on train)
-   F1    train (pick)    193     -  49%  30%   4  75% +14.55% +20.53%  -23.16%   long score ≥ 99 (top 2%) + turnover ≥ ₹10 Cr + ≥ 6 algorithms agree  [172/172 rules feasible]
-   F1    TEST rule        35   2.6  29%  12%   3  51%  +5.10%  +4.19%  -20.69%
-   F1    TEST BUY≥58     674  50.7  15%  12%   3  55%  +4.95%  +1.74%  -23.09%
-   F1    TEST all       1374 103.3  16%  13%   3  52%  +3.70%  -1.01%  -22.29%
-   F2    train (pick)    241     -  44%  26%   6  72% +13.18% +16.77%  -23.70%   long score ≥ 98 (top 2%) + Nifty>200EMA + ≥ 6 algorithms agree  [172/172 rules feasible]
-   F2    TEST rule         3   0.8   0%   0%   1  33% -15.84% -17.65%  -17.92%
-   F2    TEST BUY≥58     246  65.1  19%  11%   2  60%  +6.93%  +1.70%  -24.28%
-   F2    TEST all        467 123.6  20%  16%   1  62%  +4.69%  -2.03%  -22.34%
-   prod  in-sample       260     -  43%  26%   8  68% +12.40% +15.41%  -23.34%   long score ≥ 98 (top 2%) + ≤3 ATR from E20 & RSI<75 + ≥ 6 algorithms agree
-   DECISION 🎯 OFF · F1: hit 29% vs BUY 15% ✓, avg +5.10% vs +4.95% ✓, n 35 · F2: hit 0% vs BUY 19% ✗, avg -15.84% vs +6.93% ✗, n 3 < 30 ✗
+   F1    train (pick)    271     -  28%  12%   4  72%  +9.28%  +9.97%  -17.89%   long score ≥ 58 (BUY) + close>E50>E200 & E20>E50 + ≤3 ATR from E20 & RSI<75  [43/172 rules feasible]
+   F1    TEST rule       120   9.0  13%   7%   3  57%  +2.14%  +1.38%  -18.49%
+   F1    TEST BUY≥58     127   9.5  13%   7%   3  57%  +1.77%  +0.00%  -18.44%
+   F1    TEST all        240  18.0  11%   7%   3  50%  +1.34%  -1.84%  -17.53%
+   F2    train (pick)    342     -  23%   9%   6  69%  +7.33%  +8.19%  -19.12%   long score ≥ 58 (BUY) + close>E50>E200 & E20>E50 + ≤3 ATR from E20 & RSI<75  [43/172 rules feasible]
+   F2    TEST rule        48  12.2   2%   0%   2  48%  -5.23% -11.85%  -21.44%
+   F2    TEST BUY≥58      51  12.9   4%   0%   2  45%  -4.77% -10.58%  -21.23%
+   F2    TEST all         80  20.3   9%   3%   1  49%  -4.43% -11.17%  -20.61%
+   prod  in-sample       378     -  22%  10%   8  66%  +6.11%  +5.35%  -18.37%   long score ≥ 58 (BUY) + close>E50>E200 & E20>E50 + ≥ 6 algorithms agree
+   DECISION 🎯 OFF · F1: hit 13% vs BUY 13% ✗, avg +2.14% vs +1.77% ✓, n 120 · F2: hit 2% vs BUY 4% ✗, avg -5.23% vs -4.77% ✗, n 48
 
 intraday: not measured (no historical intraday data). E.conviction(row, 'intraday') returns an agreement flag marked measured:false only.
-conviction runtime 24.9s
+conviction runtime 2.0s
 
 ==================== TOMORROW / BTST (next session) ====================
 feature            IC gap   IC close
-clv                -0.067     -0.030   close near the high
-chg                +0.020     -0.027   today's change
-vr                 +0.061     +0.005   volume vs normal
-brk20              +0.032     -0.005   20-day breakout
-nearHi20           -0.061     -0.005   distance to 20-day high
-trend              +0.001     -0.002   above rising 20/50 EMAs
-below50            +0.010     +0.003   below the 50 EMA
-rsi                -0.021     -0.015   RSI
+clv                -0.065     -0.049   close near the high
+chg                +0.016     -0.033   today's change
+vr                 +0.062     -0.003   volume vs normal
+brk20              +0.037     -0.017   20-day breakout
+nearHi20           -0.046     -0.014   distance to 20-day high
+trend              +0.001     -0.003   above rising 20/50 EMAs
+below50            +0.000     -0.005   below the 50 EMA
+rsi                -0.012     -0.015   RSI
 lastHr               n/a        n/a    last-hour move
-beat               +0.020     -0.027   beat Nifty today
-gapFade            +0.020     -0.013   faded gap-up
-gap                +0.117     -0.001   today's opening gap
-uwick              +0.034     +0.006   upper wick
-lwick              -0.094     -0.013   lower wick
-body               -0.018     -0.024   candle body
+beat               +0.016     -0.033   beat Nifty today
+gapFade            +0.036     +0.005   faded gap-up
+gap                +0.111     +0.000   today's opening gap
+uwick              +0.015     +0.012   upper wick
+lwick              -0.079     -0.024   lower wick
+body               -0.033     -0.037   candle body
 ret5               -0.014     -0.022   5-day return
-atrp               +0.117     -0.018   volatility
-d20                -0.024     -0.018   stretch above the 20 EMA
-mom3               +0.022     +0.006   3-month momentum
-hi52               -0.044     +0.011   distance to 52-week high
-prevClv            -0.057     -0.009   yesterday's close location
-nr7                -0.025     +0.001   narrow-range day
-inside             -0.021     -0.010   inside day
-rangeX             +0.055     +0.001   day range vs ATR
-Rule score (E.btstAt) IC: gap -0.007 · close -0.020
+atrp               +0.125     -0.008   volatility
+d20                -0.016     -0.017   stretch above the 20 EMA
+mom3               +0.033     +0.003   3-month momentum
+hi52               -0.028     +0.004   distance to 52-week high
+prevClv            -0.035     -0.004   yesterday's close location
+nr7                -0.026     +0.008   narrow-range day
+inside             -0.024     -0.008   inside day
+rangeX             +0.062     -0.003   day range vs ATR
+Rule score (E.btstAt) IC: gap -0.010 · close -0.032
 
 -- target: next-day opening gap (sell at open) --
-F1: 16 features · lambda 0.3 · blend 1
-  model (OOS)            IC +0.168 (t  24.8, 94% days>0)  top10% +0.37% → after cost +0.12%  hit n/a  trade  n/a%  vs universe +0.18  | bottom10% +0.05%  | buy-top-10 +0.18% after cost, beat universe 72% of days
-  current BTST score     IC +0.170 (t  23.7, 94% days>0)  top10% +0.37% → after cost +0.12%  hit n/a  trade  n/a%  vs universe +0.18  | bottom10% +0.05%  | buy-top-10 +0.19% after cost, beat universe 75% of days
-F2: 16 features · lambda 0.003 · blend 1
-  model (OOS)            IC +0.172 (t  18.1, 93% days>0)  top10% +0.42% → after cost +0.17%  hit n/a  trade  n/a%  vs universe +0.21  | bottom10% +0.04%  | buy-top-10 +0.24% after cost, beat universe 73% of days
-  current BTST score     IC +0.177 (t  16.8, 93% days>0)  top10% +0.42% → after cost +0.17%  hit n/a  trade  n/a%  vs universe +0.21  | bottom10% +0.04%  | buy-top-10 +0.18% after cost, beat universe 71% of days
+F1: 15 features · lambda 0.003 · blend 1
+  model (OOS)            IC +0.152 (t  12.6, 80% days>0)  top10% +0.11% → after cost -0.14%  hit n/a  trade  n/a%  vs universe +0.11  | bottom10% -0.08%  | buy-top-10 -0.15% after cost, beat universe 71% of days
+  current BTST score     IC +0.161 (t  13.5, 84% days>0)  top10% +0.13% → after cost -0.12%  hit n/a  trade  n/a%  vs universe +0.12  | bottom10% -0.07%  | buy-top-10 -0.13% after cost, beat universe 75% of days
+F2: 15 features · lambda 0.3 · blend 1
+  model (OOS)            IC +0.143 (t   6.9, 75% days>0)  top10% +0.03% → after cost -0.22%  hit n/a  trade  n/a%  vs universe +0.10  | bottom10% -0.14%  | buy-top-10 -0.21% after cost, beat universe 71% of days
+  current BTST score     IC +0.162 (t   7.8, 77% days>0)  top10% +0.06% → after cost -0.19%  hit n/a  trade  n/a%  vs universe +0.13  | bottom10% -0.14%  | buy-top-10 -0.19% after cost, beat universe 72% of days
 Exit rule on the model's top decile (after 0.25% cost) — F1 | F2:
-   sell at the open                     +0.118% (52% profitable) | +0.170% (53%)
-   hold to the close                    +0.018% (45% profitable) | +0.075% (47%)
-   sell at open if gap-up, else hold    +0.094% (63% profitable) | +0.107% (63%)
-   → best in both folds (worst-case): open (+0.118% per trade after cost)
-GATE btst/gap: FAIL (needs IC and top-decile after cost to beat the current score in both folds, F1 t ≥ 3; F1 t 24.8)
+   sell at the open                     -0.142% (42% profitable) | -0.218% (40%)
+   hold to the close                    -0.188% (44% profitable) | -0.292% (42%)
+   sell at open if gap-up, else hold    -0.168% (54% profitable) | -0.268% (52%)
+   → best in both folds (worst-case): open (-0.218% per trade after cost) — NO positive after-cost edge; treat Tomorrow picks as watch-list only
+GATE btst/gap: FAIL (needs IC and top-decile after cost to beat the current score in both folds, F1 t ≥ 3; F1 t 12.6)
 
 -- target: next-day close-to-close (hold to close) --
-F1: 9 features · lambda 0.003 · blend 0.75
-  model (OOS)            IC +0.036 (t   4.8, 67% days>0)  top10% +0.14% → after cost -0.11%  hit n/a  trade  n/a%  vs universe -0.00  | bottom10% +0.14%  | buy-top-10 -0.08% after cost, beat universe 53% of days
-  current BTST score     IC +0.012 (t   1.4, 52% days>0)  top10% +0.27% → after cost +0.02%  hit n/a  trade  n/a%  vs universe +0.12  | bottom10% +0.01%  | buy-top-10 +0.13% after cost, beat universe 57% of days
-F2: 10 features · lambda 0.3 · blend 1
-  model (OOS)            IC +0.049 (t   4.6, 69% days>0)  top10% +0.26% → after cost +0.01%  hit n/a  trade  n/a%  vs universe +0.08  | bottom10% +0.12%  | buy-top-10 -0.14% after cost, beat universe 46% of days
-  current BTST score     IC +0.029 (t   2.2, 59% days>0)  top10% +0.34% → after cost +0.09%  hit n/a  trade  n/a%  vs universe +0.16  | bottom10% +0.01%  | buy-top-10 +0.08% after cost, beat universe 60% of days
+F1: 9 features · lambda 10 · blend 1
+  model (OOS)            IC +0.033 (t   2.5, 59% days>0)  top10% -0.07% → after cost -0.32%  hit n/a  trade  n/a%  vs universe -0.03  | bottom10% -0.07%  | buy-top-10 -0.31% after cost, beat universe 50% of days
+  current BTST score     IC +0.038 (t   3.2, 60% days>0)  top10% +0.06% → after cost -0.19%  hit n/a  trade  n/a%  vs universe +0.10  | bottom10% -0.15%  | buy-top-10 -0.21% after cost, beat universe 53% of days
+F2: 12 features · lambda 3 · blend 1
+  model (OOS)            IC +0.050 (t   2.3, 58% days>0)  top10% -0.12% → after cost -0.37%  hit n/a  trade  n/a%  vs universe +0.02  | bottom10% -0.20%  | buy-top-10 -0.37% after cost, beat universe 46% of days
+  current BTST score     IC +0.049 (t   2.7, 58% days>0)  top10% +0.01% → after cost -0.24%  hit n/a  trade  n/a%  vs universe +0.14  | bottom10% -0.27%  | buy-top-10 -0.25% after cost, beat universe 56% of days
 Exit rule on the model's top decile (after 0.25% cost) — F1 | F2:
-   sell at the open                     -0.093% (39% profitable) | -0.026% (43%)
-   hold to the close                    -0.108% (45% profitable) | +0.010% (49%)
-   sell at open if gap-up, else hold    -0.067% (54% profitable) | -0.036% (57%)
-   → best in both folds (worst-case): cond (-0.067% per trade after cost) — NO positive after-cost edge; treat Tomorrow picks as watch-list only
-GATE btst/close: FAIL (needs IC and top-decile after cost to beat the current score in both folds, F1 t ≥ 3; F1 t 4.8)
+   sell at the open                     -0.234% (36% profitable) | -0.257% (36%)
+   hold to the close                    -0.322% (42% profitable) | -0.368% (43%)
+   sell at open if gap-up, else hold    -0.290% (49% profitable) | -0.321% (51%)
+   → best in both folds (worst-case): open (-0.257% per trade after cost) — NO positive after-cost edge; treat Tomorrow picks as watch-list only
+GATE btst/close: FAIL (needs IC and top-decile after cost to beat the current score in both folds, F1 t ≥ 3; F1 t 2.5)
 BTST: no learned model adopted (current score kept).
 
 ==================== STABILITY ====================
 
 STABILITY swing — |score(bar n) − score(bar n−1)|, same stock, OOS test rows (= the drop-last-bar test): mean med p90 %>10pts · F1 test | F2 test · OOS IC and top-decile after cost F1 / F2
    variant     k  F1: mean med p90 >10  | F2: mean med p90 >10  | IC F1 / F2       | top10% a.c. F1 / F2 | verdict
-   rule score  -    5.4   3  13  17% |   5.5   4  13  17% | +0.006 / +0.002 | +0.14% / -0.41% | reference
-   current app 5    1.3   1   4   0% |   1.3   1   4   0% | +0.041 / +0.037 | +0.74% / +0.44% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
-   base        1    9.0   6  21  32% |   8.1   6  19  28% | +0.048 / +0.060 | +0.61% / +0.42% | no: F1 p90 |Δ| 21 > 6, F2 p90 |Δ| 19 > 6
-   S3          3    5.8   4  14  17% |   2.7   2   6   2% | +0.043 / +0.052 | +0.57% / +0.44% | no: F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6
-   S5          5    4.8   3  12  13% |   1.6   1   4   0% | +0.043 / +0.051 | +0.58% / +0.46% | no: F1 IC < 0.9×base, F2 IC < 0.9×base, F1 p90 |Δ| 12 > 6
-   FS          1    7.5   5  18  25% |   5.5   3  16  20% | +0.043 / +0.055 | +0.57% / +0.58% | no: F1 IC < 0.9×base, F1 p90 |Δ| 18 > 6, F2 p90 |Δ| 16 > 6
-   FS+S3       3    5.2   3  14  16% |   2.2   1   5   1% | +0.035 / +0.051 | +0.53% / +0.47% | no: F1 IC < 0.9×base, F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6
-   shrink      1    9.0   6  21  32% |   8.1   6  19  28% | +0.048 / +0.060 | +0.61% / +0.42% | no: F1 p90 |Δ| 21 > 6, F2 p90 |Δ| 19 > 6
-   S3+shrink   3    5.8   4  14  17% |   2.7   2   6   2% | +0.043 / +0.052 | +0.57% / +0.44% | no: F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6
+   rule score  -    5.2   3  13  16% |   5.4   3  13  18% | -0.015 / -0.027 | -0.28% / -0.88% | reference
+   current app 5    1.3   1   4   0% |   1.4   1   4   0% | +0.001 / -0.043 | +0.22% / -0.41% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
+   base        1    9.4   6  24  32% |  11.0   7  26  39% | +0.008 / +0.047 | +0.14% / +0.17% | no: F1 t < 1.5, F1 p90 |Δ| 24 > 6, F2 p90 |Δ| 26 > 6
+   S3          3    3.6   2   9   8% |   3.9   2  10  10% | -0.009 / +0.037 | +0.02% / +0.33% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 10 > 6
+   S5          5    2.6   1   7   4% |   4.2   3  11  10% | -0.012 / +0.036 | -0.05% / +0.42% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 7 > 6, F2 p90 |Δ| 11 > 6
+   FS          1    6.8   3  23  19% |   7.6   4  22  23% | -0.005 / +0.033 | +0.05% / +0.17% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 23 > 6, F2 p90 |Δ| 22 > 6
+   FS+S3       3    2.9   2   8   5% |   3.7   2  10   9% | -0.012 / +0.036 | -0.02% / +0.37% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 8 > 6, F2 p90 |Δ| 10 > 6
+   shrink      1    8.7   5  22  29% |  11.0   7  26  39% | +0.003 / +0.047 | +0.18% / +0.17% | no: F1 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 22 > 6, F2 p90 |Δ| 26 > 6
+   S3+shrink   3    3.6   2   9   8% |   3.9   2  10  10% | -0.009 / +0.037 | +0.02% / +0.33% | no: F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 10 > 6
    tolerance: IC ≥ 0.9× base and top-decile after cost ≥ base − 0.1%-pts in both folds, and beat the rule score in both folds (F1 t ≥ 1.5); pick = lowest mean day-over-day change (F1+F2)
-   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2114 rows, all match
+   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2142 rows, all match
    → no variant qualifies — keep current
-   production model (base, refit on all rows — in-sample): day-over-day mean 8.1 · median 5 · p90 20 · max 57 · >10pts 29% · parity all match
+   production model (base, refit on all rows — in-sample): day-over-day mean 15.4 · median 13 · p90 32 · max 62 · >10pts 57% · parity all match
 
 STABILITY short — |score(bar n) − score(bar n−1)|, same stock, OOS test rows (= the drop-last-bar test): mean med p90 %>10pts · F1 test | F2 test · OOS IC and top-decile after cost F1 / F2
    variant     k  F1: mean med p90 >10  | F2: mean med p90 >10  | IC F1 / F2       | top10% a.c. F1 / F2 | verdict
-   rule score  -    3.6   2   9   7% |   3.7   2   9   7% | +0.008 / -0.004 | +1.04% / +1.69% | reference
-   current app 5    1.4   1   4   0% |   1.4   1   4   0% | +0.078 / +0.046 | +2.53% / +3.26% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
-   base        1    3.5   2   9   7% |   3.4   2   8   5% | +0.062 / +0.066 | +2.28% / +3.37% | no: F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 8 > 6
-   S3          3    1.8   1   4   0% |   1.4   1   3   0% | +0.067 / +0.067 | +2.17% / +3.59% | no: F1 top < base−0.1
-   S5          5    1.3   1   3   0% |   1.0   1   2   0% | +0.068 / +0.068 | +2.17% / +3.55% | no: F1 top < base−0.1
-   FS          1    3.1   2   9   7% |   2.5   1   7   3% | +0.062 / +0.067 | +2.13% / +3.77% | no: F1 top < base−0.1, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 7 > 6
-   FS+S3       3    1.6   1   4   0% |   1.2   1   3   0% | +0.063 / +0.067 | +2.21% / +3.84% | ADOPT
-   shrink      1    3.5   2   9   7% |   3.4   2   8   5% | +0.062 / +0.066 | +2.28% / +3.37% | no: F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 8 > 6
-   S3+shrink   3    1.8   1   4   0% |   1.4   1   3   0% | +0.067 / +0.067 | +2.17% / +3.59% | no: F1 top < base−0.1
+   rule score  -    3.3   1   8   6% |   3.5   2   9   7% | -0.014 / -0.034 | +0.49% / +0.52% | reference
+   current app 3    1.4   1   5   0% |   1.4   1   5   0% | +0.007 / -0.079 | +0.46% / +0.02% | learned champion: fitted on ALL rows last run, so in-sample on these test years — shown, not gated on
+   base        1    3.8   3   9   5% |   6.8   6  14  22% | +0.029 / -0.019 | +0.56% / -0.06% | no: F2 IC ≤ rule, F2 top ≤ rule, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 14 > 6
+   S3          3    1.9   1   4   0% |   2.6   2   6   1% | +0.029 / -0.048 | +0.64% / -0.67% | no: F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
+   S5          5    1.6   1   4   0% |   2.2   2   5   0% | +0.032 / -0.053 | +0.64% / -0.68% | no: F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
+   FS          1    3.5   2   8   4% |   3.8   3   8   5% | +0.031 / -0.039 | +0.25% / -0.16% | no: F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5, F1 p90 |Δ| 8 > 6, F2 p90 |Δ| 8 > 6
+   FS+S3       3    1.7   1   4   0% |   2.2   2   5   1% | +0.032 / -0.048 | +0.19% / -0.76% | no: F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
+   shrink      1    4.2   3   9   7% |   6.8   6  14  22% | +0.033 / -0.019 | +0.22% / -0.06% | no: F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 14 > 6
+   S3+shrink   3    1.9   1   4   0% |   2.6   2   6   1% | +0.033 / -0.048 | +0.50% / -0.67% | no: F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5
    tolerance: IC ≥ 0.9× base and top-decile after cost ≥ base − 0.1%-pts in both folds, and beat the rule score in both folds (F1 t ≥ 1.5); pick = lowest mean day-over-day change (F1+F2)
-   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2114 rows, all match
-   → FS+S3 (FS + 3-bar score smoothing)
-   production model (FS+S3, refit on all rows — in-sample): day-over-day mean 1.9 · median 1 · p90 6 · max 25 · >10pts 1% · parity all match
+   engine parity (E.linScore vs research, every variant's F2 model, bar n and bar n−1): 2128 rows, all match
+   → no variant qualifies — keep current
+   production model (base, refit on all rows — in-sample): day-over-day mean 9.1 · median 8 · p90 19 · max 53 · >10pts 37% · parity all match
 
 ==================== DECISION ====================
-swing   keep current · OOS IC F1 +0.048 vs +0.041 · F2 +0.060 vs +0.037 · top-decile after cost F1 +0.61% vs +0.74% · F2 +0.42% vs +0.44% · variant base: day-over-day mean |Δ| F1 9.03 / F2 8.1 (p90 21 / 19) vs base 9.03 / 8.1 (p90 21 / 19) · why: none eligible: base (F1 p90 |Δ| 21 > 6, F2 p90 |Δ| 19 > 6); S3 (F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6); S5 (F1 IC < 0.9×base, F2 IC < 0.9×base, F1 p90 |Δ| 12 > 6); FS (F1 IC < 0.9×base, F1 p90 |Δ| 18 > 6, F2 p90 |Δ| 16 > 6); FS+S3 (F1 IC < 0.9×base, F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6); shrink (F1 p90 |Δ| 21 > 6, F2 p90 |Δ| 19 > 6); S3+shrink (F2 IC < 0.9×base, F1 p90 |Δ| 14 > 6)
-short   ADOPT learned model · OOS IC F1 +0.063 vs +0.078 · F2 +0.067 vs +0.046 · top-decile after cost F1 +2.21% vs +2.53% · F2 +3.84% vs +3.26% · cut-offs BUY ≥ 54 SELL ≤ 46 · variant FS+S3 (smooth=3): day-over-day mean |Δ| F1 1.62 / F2 1.21 (p90 4 / 3) vs base 3.46 / 3.36 (p90 9 / 8) · why: most stable of 1 eligible variant(s)
-medium  keep current · OOS IC F1 +0.081 vs +0.084 · F2 +0.099 vs +0.073 · top-decile after cost F1 +3.71% vs +4.87% · F2 +5.68% vs +7.46%
-long    keep current · OOS IC F1 +0.128 vs +0.105 · F2 +0.142 vs +0.085 · top-decile after cost F1 +10.98% vs +9.79% · F2 +13.10% vs +17.63%
-swing   ensemble keep current · OOS IC F1 +0.051 vs +0.043 · F2 +0.049 vs +0.051 · top a.c. F1 +0.60% vs +0.58% · F2 +0.36% vs +0.46% · p90 |Δ| 5/4 vs current 4/4 · weights B 0.17 · C 0.17 · D 0.17 · E 0.17 · F 0.17 · G 0.17 · F2 IC +0.049 ≤ +0.051, F2 top +0.36% ≤ +0.46%
-short   ensemble keep current · OOS IC F1 +0.048 vs +0.063 · F2 +0.060 vs +0.067 · top a.c. F1 +1.49% vs +2.21% · F2 +3.28% vs +3.84% · p90 |Δ| 5/3 vs current 4/4 · weights B 0.17 · C 0.17 · D 0.17 · E 0.17 · F 0.17 · G 0.17 · F1 IC +0.048 ≤ +0.063, F1 top +1.49% ≤ +2.21%, F2 IC +0.060 ≤ +0.067, F2 top +3.28% ≤ +3.84%, F1 t 1.5 < 1.5
-medium  ensemble keep current · OOS IC F1 +0.094 vs +0.084 · F2 +0.073 vs +0.073 · top a.c. F1 +2.98% vs +4.87% · F2 +6.69% vs +7.46% · p90 |Δ| 2/3 vs current 4/4 · weights A 0.17 · B 0.17 · D 0.17 · E 0.17 · F 0.17 · G 0.17 · F1 top +2.98% ≤ +4.87%, F2 IC +0.073 ≤ +0.073, F2 top +6.69% ≤ +7.46%
-long    ensemble keep current · OOS IC F1 +0.083 vs +0.105 · F2 +0.039 vs +0.085 · top a.c. F1 +10.36% vs +9.79% · F2 +7.28% vs +17.63% · p90 |Δ| 4/2 vs current 3/3 · weights C 0.28 · G 0.72 · F1 IC +0.083 ≤ +0.105, F2 IC +0.039 ≤ +0.085, F2 top +7.28% ≤ +17.63%
-swing   🎯 OFF · F1: hit 30% vs BUY 28% ✓, avg +0.59% vs -0.07% ✓, n 83 · F2: hit 26% vs BUY 27% ✗, avg -0.31% vs -0.07% ✗, n 66
-short   🎯 OFF · F1: hit 17% vs BUY 28% ✗, avg -2.13% vs +0.00% ✗, n 23 < 30 ✗ · F2: hit 0% vs BUY 27% ✗, avg -6.28% vs -0.19% ✗, n 2 < 30 ✗
-medium  🎯 CANDIDATE (both folds beat BUY≥58, n < 30) · F1: hit 33% vs BUY 25% ✓, avg +2.15% vs +1.06% ✓, n 27 < 30 ✗ · F2: hit 41% vs BUY 23% ✓, avg +3.60% vs +0.23% ✓, n 51 · medium score ≥ 88 (top 5%) + short & long ≥ 58 + ≥ 6 algorithms agree · OOS (worst fold F1) hit 33% (lo 16%) vs BUY≥58 25% · avg +2.15% vs +1.06% · n 27 (1.7/mo) · rule differs between folds/production (procedure validated, exact rule not)
-long    🎯 OFF · F1: hit 29% vs BUY 15% ✓, avg +5.10% vs +4.95% ✓, n 35 · F2: hit 0% vs BUY 19% ✗, avg -15.84% vs +6.93% ✗, n 3 < 30 ✗
+swing   keep current · OOS IC F1 +0.008 vs +0.001 · F2 +0.047 vs -0.043 · top-decile after cost F1 +0.14% vs +0.22% · F2 +0.17% vs -0.41% · variant base: day-over-day mean |Δ| F1 9.4 / F2 11.01 (p90 24 / 26) vs base 9.4 / 11.01 (p90 24 / 26) · why: none eligible: base (F1 t < 1.5, F1 p90 |Δ| 24 > 6, F2 p90 |Δ| 26 > 6); S3 (F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 10 > 6); S5 (F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 7 > 6, F2 p90 |Δ| 11 > 6); FS (F1 IC ≤ rule, F1 IC < 0.9×base, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 23 > 6, F2 p90 |Δ| 22 > 6); FS+S3 (F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 8 > 6, F2 p90 |Δ| 10 > 6); shrink (F1 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 22 > 6, F2 p90 |Δ| 26 > 6); S3+shrink (F1 IC ≤ rule, F1 IC < 0.9×base, F1 top < base−0.1, F2 IC < 0.9×base, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 10 > 6)
+short   keep current · OOS IC F1 +0.029 vs +0.006 · F2 -0.019 vs -0.079 · top-decile after cost F1 +0.56% vs +0.46% · F2 -0.06% vs +0.02% · variant base: day-over-day mean |Δ| F1 3.84 / F2 6.79 (p90 9 / 14) vs base 3.84 / 6.79 (p90 9 / 14) · why: none eligible: base (F2 IC ≤ rule, F2 top ≤ rule, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 14 > 6); S3 (F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5); S5 (F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5); FS (F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5, F1 p90 |Δ| 8 > 6, F2 p90 |Δ| 8 > 6); FS+S3 (F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5); shrink (F1 top ≤ rule, F1 top < base−0.1, F2 IC ≤ rule, F2 top ≤ rule, F1 t < 1.5, F1 p90 |Δ| 9 > 6, F2 p90 |Δ| 14 > 6); S3+shrink (F2 IC ≤ rule, F2 top ≤ rule, F2 IC < 0.9×base, F2 top < base−0.1, F1 t < 1.5)
+medium  keep current · OOS IC F1 +0.102 vs +0.013 · F2 -0.018 vs -0.099 · top-decile after cost F1 +1.02% vs +0.17% · F2 -0.43% vs -0.99%
+long    keep current · OOS IC F1 +0.125 vs +0.031 · F2 -0.160 vs -0.160 · top-decile after cost F1 +4.62% vs +0.21% · F2 -0.66% vs -0.66%
+swing   ensemble keep current · OOS IC F1 -0.006 vs -0.012 · F2 -0.029 vs +0.036 · top a.c. F1 -0.03% vs -0.05% · F2 -0.48% vs +0.42% · p90 |Δ| 8/2 vs current 4/4 · weights D 1.00 · F1 IC -0.006 ≤ -0.012, F1 stability p90 8 > current 4 + 1, F2 IC -0.029 ≤ +0.036, F2 top -0.48% ≤ +0.42%, F1 t -0.2 < 1.5
+short   ensemble keep current · OOS IC F1 +0.008 vs +0.029 · F2 -0.096 vs -0.048 · top a.c. F1 +0.04% vs +0.64% · F2 -1.15% vs -0.67% · p90 |Δ| 1/4 vs current 5/5 · weights B 0.17 · C 0.17 · D 0.17 · E 0.17 · F 0.17 · G 0.17 · F1 IC +0.008 ≤ +0.029, F1 top +0.04% ≤ +0.64%, F2 IC -0.096 ≤ -0.048, F2 top -1.15% ≤ -0.67%, F1 t 0.2 < 1.5
+medium  ensemble keep current · OOS IC F1 +0.031 vs +0.013 · F2 -0.128 vs -0.099 · top a.c. F1 -0.13% vs +0.17% · F2 -1.42% vs -0.99% · p90 |Δ| 1/3 vs current 4/4 · weights A 0.14 · B 0.14 · C 0.14 · D 0.14 · E 0.14 · F 0.14 · G 0.14 · F1 top -0.13% ≤ +0.17%, F2 IC -0.128 ≤ -0.099, F2 top -1.42% ≤ -0.99%, F1 t 0.4 < 1.5
+long    ensemble keep current · OOS IC F1 +0.110 vs +0.031 · F2 -0.181 vs -0.160 · top a.c. F1 +3.49% vs +0.21% · F2 -3.33% vs -0.65% · p90 |Δ| 3/4 vs current 2/2 · weights A 0.20 · D 0.20 · E 0.20 · F 0.20 · G 0.20 · F2 IC -0.181 ≤ -0.160, F2 top -3.33% ≤ -0.65%, F2 stability p90 4 > current 2 + 1, F1 t 1.3 < 1.5
+swing   🎯 OFF · F1: hit 30% vs BUY 25% ✓, avg +0.66% vs -0.31% ✓, n 27 < 30 ✗ · F2: hit 0% vs BUY 22% ✗, avg -1.82% vs -0.71% ✗, n 5 < 30 ✗
+short   🎯 OFF · F1: hit 23% vs BUY 24% ✗, avg -0.90% vs -0.41% ✗, n 191 · F2: hit 0% vs BUY 15% ✗, avg -6.49% vs -1.60% ✗, n 12 < 30 ✗
+medium  🎯 OFF · F1: hit 28% vs BUY 24% ✓, avg -0.01% vs -0.61% ✓, n 36 · F2: hit 14% vs BUY 14% ✗, avg -2.84% vs -3.12% ✓, n 14 < 30 ✗
+long    🎯 OFF · F1: hit 13% vs BUY 13% ✗, avg +2.14% vs +1.77% ✓, n 120 · F2: hit 2% vs BUY 4% ✗, avg -5.23% vs -4.77% ✗, n 48
 btst    keep current
-runtime 8.5 min · memory 2257 MB rss
-Wrote www/model.json v50 (learned sections: short)
+runtime 1.1 min · memory 611 MB rss
+Wrote www/model.json v53 (learned sections: )
