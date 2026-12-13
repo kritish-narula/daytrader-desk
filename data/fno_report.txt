@@ -1,18 +1,18 @@
-DayTrader Desk · F&O research · 2026-12-11T21:23:49.780Z
+DayTrader Desk · F&O research · 2026-12-13T22:04:19.669Z
 All option premiums are SIMULATED (Black-Scholes, IV = India VIX × per-index factor + put skew). Results rank rules; they are not live results.
 STT/costs: {"optSttSell":0.0015,"slipOpt":0.01} (STT 0.15% on premium from 2026-04-01) · lots {"NIFTY":65,"BANKNIFTY":30,"FINNIFTY":60,"MIDCPNIFTY":120,"SENSEX":20}
 External series for the strategy vote: India VIX ok · BANKNIFTY ok · S&P 500 ok · USDINR ok · Brent ok (a missing series → that strategy abstains)
 
 ======================================================================================================================
-NIFTY  (^NSEI)   data 2021-11-01 → 2026-12-09  ·  TRAIN 2021-11-01 → 2024-11-22 (756 sessions)  ·  TEST 2024-11-25 → 2026-12-09 (504 sessions)  ·  lot 65  ·  IV = ^INDIAVIX × 1 + put skew
+NIFTY  (^NSEI)   data 2021-11-02 → 2026-12-10  ·  TRAIN 2021-11-02 → 2024-11-25 (756 sessions)  ·  TEST 2024-11-26 → 2026-12-10 (504 sessions)  ·  lot 65  ·  IV = ^INDIAVIX × 1 + put skew
 ======================================================================================================================
 
 A. DIRECTION SIGNAL (underlying only)
   Directional underlying return after the signal, entry at next OPEN → close of day 1 / 2 / 3 (bp, after nothing: pure direction, no option costs).
 
   Mean reversion after big days (all days, no signal needed): sign = +1 continuation, −1 reversal of the last close-to-close move; return of next day open→close in bp (direction = same as the big move):
-  |move| ≥ 1σ: TRAIN n=246   -6.1bp | TEST n=160   -2.3bp
-  |move| ≥ 1.5σ: TRAIN n=107  -17.4bp | TEST n= 74   -0.5bp
+  |move| ≥ 1σ: TRAIN n=246   -6.2bp | TEST n=159   -1.9bp
+  |move| ≥ 1.5σ: TRAIN n=106  -17.1bp | TEST n= 74   -0.5bp
   |move| ≥ 2σ: TRAIN n= 42  -38.6bp | TEST n= 21   -5.4bp
   |move| ≥ 2.5σ: TRAIN n= 14  -80.6bp | TEST n=  9  -21.9bp
   mix 0.3/0.7/0 @65                 TRAIN n= 85 hit  51%   -10/  -10/  -22bp  | TEST n= 55 hit  47%    +9/   +9/  +18bp
@@ -26,7 +26,7 @@ A. DIRECTION SIGNAL (underlying only)
   mix 0/0.5/0.5 @65                 TRAIN n= 92 hit  51%    -7/  -20/  -29bp  | TEST n= 70 hit  49%    +3/   +7/  +18bp
   mix 0.5/0.3/0.2 @65               TRAIN n= 92 hit  49%   -14/  -14/  -26bp  | TEST n= 50 hit  44%    +6/   +3/  +17bp
   mix 0.7/0.3/0 @65                 TRAIN n=112 hit  49%   -12/   -8/  -15bp  | TEST n= 64 hit  41%    -2/   +3/   +8bp
-  default mix, threshold 55         TRAIN n=471 hit  49%    -3/   -5/   -8bp  | TEST n=302 hit  46%    -0/   +2/   -1bp
+  default mix, threshold 55         TRAIN n=470 hit  49%    -3/   -5/   -8bp  | TEST n=303 hit  46%    +0/   +2/   -1bp
   default mix, threshold 60         TRAIN n=220 hit  50%    -3/   -5/  -14bp  | TEST n=134 hit  46%    +1/   +2/  +11bp
   default mix, threshold 65         TRAIN n= 85 hit  51%   -10/  -10/  -22bp  | TEST n= 55 hit  47%    +9/   +9/  +18bp
   default mix, threshold 70         TRAIN n= 17 hit  47%   -58/  -51/  -49bp  | TEST n= 20 hit  35%    -4/  -34/  -12bp
@@ -127,20 +127,20 @@ E. ROBUSTNESS on TEST (avgR; does the edge survive other IV levels and double sl
   slippage ×2              default  +0.12R (n=55)   adopted  +0.30R (n=34)
   slippage ×3              default  +0.08R (n=55)   adopted  +0.25R (n=34)
 
-F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules · TRAIN 2021-11-01 → 2024-11-22 · TEST fold A 2024-11-25 → 2025-11-27 · fold B 2025-11-28 → 2026-12-09)
+F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules · TRAIN 2021-11-02 → 2024-11-25 · TEST fold A 2024-11-26 → 2025-11-28 · fold B 2025-12-01 → 2026-12-10)
   gap rule (TRAIN choice): FOLLOW opening gaps ≥ 0.4×ATR (train n=232, avgR +0.03)
-  weekday / expiry-day open→close on TRAIN (bias kept only if |t| ≥ 2.6 and n ≥ 30): Mon n=151 -2.7bp t=-0.5 · Tue n=150 -3.4bp t=-0.5 · Wed n=145 -4.3bp t=-0.8 · Thu n=0 +0.0bp t=+0.0 · Fri n=150 -2.1bp t=-0.4 · expiry day n=160 -10.9bp t=-2.0
+  weekday / expiry-day open→close on TRAIN (bias kept only if |t| ≥ 2.6 and n ≥ 30): Mon n=151 -2.7bp t=-0.5 · Tue n=150 -3.5bp t=-0.5 · Wed n=145 -4.3bp t=-0.8 · Thu n=0 +0.0bp t=+0.0 · Fri n=150 -2.1bp t=-0.4 · expiry day n=160 -10.9bp t=-2.0
   strategy (% of days with a signal)      TRAIN                             TEST                              95% CI          fold A / B      IV×1.25  slip×2   eligible
   Engine score (7%)                       n= 60 hit  40% avgR  +0.04        n= 34 hit  47% avgR  +0.34        [-0.14, +0.87]  -0.07 / +0.56   +0.17    +0.30    YES
-  EMA20/50+ADX trend (43%)                n=332 hit  34% avgR  -0.14        n=214 hit  34% avgR  -0.09        [-0.28, +0.10]  -0.32 / +0.22   -0.17    -0.13    no
+  EMA20/50+ADX trend (43%)                n=332 hit  34% avgR  -0.14        n=215 hit  33% avgR  -0.09        [-0.27, +0.08]  -0.33 / +0.22   -0.17    -0.13    no
   Donchian-20 breakout (15%)              n=128 hit  34% avgR  -0.15        n= 65 hit  34% avgR  +0.07        [-0.28, +0.47]  -0.38 / +0.39   -0.05    +0.03    no
   RSI(2)/%B mean reversion (15%)          n=113 hit  24% avgR  -0.32        n= 71 hit  44% avgR  +0.08        [-0.16, +0.38]  -0.09 / +0.23   +0.01    +0.04    no
   VIX regime (10%)                        n= 71 hit  32% avgR  -0.13        n= 49 hit  45% avgR  +0.23        [-0.19, +0.69]  +0.46 / +0.04   +0.05    +0.16    no
-  Opening gap (29%)                       n=232 hit  43% avgR  +0.03        n=128 hit  40% avgR  +0.03        [-0.22, +0.36]  +0.16 / -0.07   -0.09    -0.01    YES
+  Opening gap (29%)                       n=232 hit  43% avgR  +0.03        n=128 hit  40% avgR  +0.03        [-0.22, +0.36]  +0.14 / -0.05   -0.09    -0.01    YES
   Weekday/expiry seasonality (0%)         n=  0                             n=  0                             –               +0.00 / +0.00   +0.00    +0.00    no
-  Bank vs index strength (34%)            n=246 hit  35% avgR  -0.03        n=181 hit  39% avgR  +0.10        [-0.10, +0.35]  +0.35 / -0.07   -0.03    +0.07    no
+  Bank vs index strength (34%)            n=246 hit  35% avgR  -0.03        n=180 hit  39% avgR  +0.11        [-0.10, +0.33]  +0.34 / -0.06   -0.02    +0.07    no
   US overnight (S&P 500) (32%)            n=254 hit  39% avgR  -0.05        n=143 hit  29% avgR  -0.23        [-0.44, -0.00]  -0.10 / -0.36   -0.29    -0.26    no
-  USDINR + Brent (47%)                    n=341 hit  38% avgR  -0.02        n=251 hit  39% avgR  +0.11        [-0.06, +0.30]  +0.10 / +0.13   -0.01    +0.07    no
+  USDINR + Brent (47%)                    n=341 hit  38% avgR  -0.02        n=251 hit  39% avgR  +0.11        [-0.06, +0.30]  +0.11 / +0.11   -0.01    +0.07    no
 
   signal correlation (+1 call / −1 put / 0 none per day):
            engine  trend  donch     mr    vol    gap    dow     rs     us  macro
@@ -165,40 +165,40 @@ G. ENSEMBLE VOTE (members = strategies with a positive TRAIN edge, n ≥ 20: eng
     expiry: min trading days left                       4 → 3                                    test R  +0.29 n=117  keep (no OOS gain)
     target (engine T1/T2 · premium multiple · ATR · none)engine T1 half / T2 → none (time exit)   test R  +0.29 n=117  keep (no OOS gain)
   TRAIN vote                n=220 hit  41% avgR  +0.15
-  TEST vote                 n=117 hit  39% avgR  +0.33  CI [-0.05, +0.82]  · fold A n= 54 hit  35% avgR  +0.22 · fold B n= 63 hit  43% avgR  +0.43
+  TEST vote                 n=117 hit  39% avgR  +0.33  CI [-0.05, +0.82]  · fold A n= 55 hit  35% avgR  +0.20 · fold B n= 62 hit  44% avgR  +0.46
   TEST current rule         n= 34 hit  47% avgR  +0.34  · fold A -0.07 · fold B +0.56
-    ✓ beats the current rule in fold A (+0.22 vs -0.07R)
-    ✗ beats the current rule in fold B (+0.43 vs +0.56R)
+    ✓ beats the current rule in fold A (+0.20 vs -0.07R)
+    ✗ beats the current rule in fold B (+0.46 vs +0.56R)
     ✗ full TEST margin ≥ 0.05R (+0.33 vs +0.34R)
     ✓ TEST n 117 ≥ 20 and ≥ 60% of default (55)
     ✓ positive under every IV/slippage stress row (+0.43 / +0.24 / +0.10 / +0.28 / +0.24)
   → ensemble NOT adopted: the app keeps the current rule (vote shown on the card as information)
 
 ======================================================================================================================
-BANKNIFTY  (^NSEBANK)   data 2021-10-29 → 2026-12-09  ·  TRAIN 2021-10-29 → 2024-11-21 (756 sessions)  ·  TEST 2024-11-22 → 2026-12-09 (504 sessions)  ·  lot 30  ·  IV = ^INDIAVIX × 1.15 + put skew
+BANKNIFTY  (^NSEBANK)   data 2021-11-01 → 2026-12-10  ·  TRAIN 2021-11-01 → 2024-11-22 (756 sessions)  ·  TEST 2024-11-25 → 2026-12-10 (504 sessions)  ·  lot 30  ·  IV = ^INDIAVIX × 1.15 + put skew
 ======================================================================================================================
 
 A. DIRECTION SIGNAL (underlying only)
   Directional underlying return after the signal, entry at next OPEN → close of day 1 / 2 / 3 (bp, after nothing: pure direction, no option costs).
 
   Mean reversion after big days (all days, no signal needed): sign = +1 continuation, −1 reversal of the last close-to-close move; return of next day open→close in bp (direction = same as the big move):
-  |move| ≥ 1σ: TRAIN n=206   -6.2bp | TEST n=159   -2.4bp
+  |move| ≥ 1σ: TRAIN n=207   -6.0bp | TEST n=158   -2.6bp
   |move| ≥ 1.5σ: TRAIN n=102  -17.9bp | TEST n= 77  -13.1bp
   |move| ≥ 2σ: TRAIN n= 35  -35.9bp | TEST n= 32  -16.2bp
   |move| ≥ 2.5σ: TRAIN n= 16  -59.2bp | TEST n=  9  +12.4bp
   mix 0.3/0.7/0 @65                 TRAIN n= 69 hit  36%   -28/  -49/  -62bp  | TEST n= 60 hit  40%   -10/  -10/  -23bp
   mix 0/1/0 @65                     TRAIN n=113 hit  44%    +1/   -9/  -23bp  | TEST n= 82 hit  46%    +3/   +9/  +15bp
   mix 0.15/0.85/0 @65               TRAIN n= 83 hit  37%   -22/  -25/  -37bp  | TEST n= 75 hit  45%    +2/  +11/  +17bp
-  mix 0.5/0.5/0 @65                 TRAIN n= 86 hit  36%   -24/  -40/  -40bp  | TEST n= 63 hit  38%    -1/  -12/  -11bp
+  mix 0.5/0.5/0 @65                 TRAIN n= 86 hit  36%   -24/  -40/  -40bp  | TEST n= 64 hit  39%    -1/  -12/  -10bp
   mix 0/0.7/0.3 @65                 TRAIN n= 85 hit  39%    -7/  -25/  -44bp  | TEST n= 80 hit  49%    +1/   +9/   +6bp
   mix 0.3/0.5/0.2 @65               TRAIN n= 61 hit  33%   -39/  -61/  -75bp  | TEST n= 57 hit  42%    -6/   -9/  -24bp
   mix 0.2/0.4/0.4 @65               TRAIN n= 56 hit  39%   -22/  -54/  -71bp  | TEST n= 66 hit  48%    +2/   +7/  +12bp
   mix 0.15/0.55/0.3 @65             TRAIN n= 57 hit  35%   -22/  -41/  -52bp  | TEST n= 66 hit  47%    -0/   +2/   +4bp
   mix 0/0.5/0.5 @65                 TRAIN n= 82 hit  38%    -9/  -22/  -41bp  | TEST n= 90 hit  46%    -1/   +6/   -5bp
-  mix 0.5/0.3/0.2 @65               TRAIN n= 73 hit  40%   -18/  -33/  -46bp  | TEST n= 61 hit  39%    +2/   -9/  -11bp
-  mix 0.7/0.3/0 @65                 TRAIN n=107 hit  39%   -23/  -19/   -7bp  | TEST n= 76 hit  39%    +0/   -9/  -12bp
-  default mix, threshold 55         TRAIN n=452 hit  49%    +0/   -5/  -11bp  | TEST n=307 hit  47%    +0/   +5/   +1bp
-  default mix, threshold 60         TRAIN n=213 hit  45%    -3/   -8/  -11bp  | TEST n=140 hit  46%    +4/   +5/   +6bp
+  mix 0.5/0.3/0.2 @65               TRAIN n= 73 hit  40%   -18/  -33/  -46bp  | TEST n= 62 hit  40%    +3/   -9/  -11bp
+  mix 0.7/0.3/0 @65                 TRAIN n=107 hit  39%   -23/  -19/   -7bp  | TEST n= 77 hit  40%    +1/   -9/  -12bp
+  default mix, threshold 55         TRAIN n=452 hit  49%    +0/   -5/  -11bp  | TEST n=308 hit  47%    +1/   +5/   +2bp
+  default mix, threshold 60         TRAIN n=213 hit  45%    -3/   -8/  -11bp  | TEST n=141 hit  47%    +4/   +5/   +6bp
   default mix, threshold 65         TRAIN n= 69 hit  36%   -28/  -49/  -62bp  | TEST n= 60 hit  40%   -10/  -10/  -23bp
   default mix, threshold 70         TRAIN n= 17 hit  41%   -18/  -31/  -62bp  | TEST n= 20 hit  35%    -4/  -28/  -19bp
   default mix, threshold 75         TRAIN n=  5 hit  20%   -39/  -87/  -69bp  | TEST        (too few)           
@@ -295,20 +295,20 @@ E. ROBUSTNESS on TEST (avgR; does the edge survive other IV levels and double sl
   slippage ×2              default  -0.22R (n=60)   adopted  -0.04R (n=77)
   slippage ×3              default  -0.25R (n=60)   adopted  -0.08R (n=77)
 
-F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules · TRAIN 2021-10-29 → 2024-11-21 · TEST fold A 2024-11-22 → 2025-11-27 · fold B 2025-11-28 → 2026-12-09)
+F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules · TRAIN 2021-11-01 → 2024-11-22 · TEST fold A 2024-11-25 → 2025-11-28 · fold B 2025-12-01 → 2026-12-10)
   gap rule (TRAIN choice): FADE opening gaps ≥ 0.4×ATR (train n=207, avgR +0.09)
-  weekday / expiry-day open→close on TRAIN (bias kept only if |t| ≥ 2.6 and n ≥ 30): Mon n=151 +2.3bp t=+0.3 · Tue n=150 -2.2bp t=-0.2 · Wed n=148 -3.2bp t=-0.5 · Thu n=121 -13.9bp t=-1.9 · Fri n=150 -2.3bp t=-0.3 · expiry day n=36 +3.0bp t=+0.2
+  weekday / expiry-day open→close on TRAIN (bias kept only if |t| ≥ 2.6 and n ≥ 30): Mon n=151 +2.0bp t=+0.3 · Tue n=150 -2.2bp t=-0.2 · Wed n=148 -3.2bp t=-0.5 · Thu n=121 -13.9bp t=-1.9 · Fri n=150 -2.3bp t=-0.3 · expiry day n=36 +3.0bp t=+0.2
   strategy (% of days with a signal)      TRAIN                             TEST                              95% CI          fold A / B      IV×1.25  slip×2   eligible
   Engine score (15%)                      n=107 hit  36% avgR  -0.12        n= 77 hit  36% avgR  +0.00        [-0.13, +0.16]  +0.06 / -0.05   -0.01    -0.04    no
-  EMA20/50+ADX trend (43%)                n=292 hit  44% avgR  -0.04        n=253 hit  42% avgR  +0.02        [-0.06, +0.09]  +0.03 / -0.01   +0.00    -0.02    no
+  EMA20/50+ADX trend (43%)                n=293 hit  44% avgR  -0.04        n=253 hit  42% avgR  +0.02        [-0.05, +0.10]  +0.03 / -0.00   +0.00    -0.02    no
   Donchian-20 breakout (15%)              n=127 hit  45% avgR  -0.00        n= 67 hit  42% avgR  +0.06        [-0.08, +0.25]  +0.13 / -0.01   +0.03    +0.02    no
   RSI(2)/%B mean reversion (12%)          n=105 hit  47% avgR  -0.03        n= 51 hit  51% avgR  +0.07        [-0.04, +0.17]  -0.02 / +0.10   +0.04    +0.03    no
   VIX regime (9%)                         n= 71 hit  42% avgR  -0.01        n= 48 hit  33% avgR  -0.09        [-0.21, +0.04]  +0.01 / -0.17   -0.09    -0.13    no
-  Opening gap (26%)                       n=207 hit  47% avgR  +0.09        n=123 hit  46% avgR  +0.05        [-0.06, +0.15]  +0.03 / +0.05   +0.02    +0.00    YES
+  Opening gap (26%)                       n=207 hit  47% avgR  +0.09        n=122 hit  47% avgR  +0.05        [-0.05, +0.16]  +0.05 / +0.05   +0.02    +0.01    YES
   Weekday/expiry seasonality (0%)         n=  0                             n=  0                             –               +0.00 / +0.00   +0.00    +0.00    no
-  Bank vs index strength (34%)            n=246 hit  40% avgR  -0.06        n=181 hit  47% avgR  +0.03        [-0.05, +0.11]  +0.03 / +0.02   +0.00    -0.01    no
+  Bank vs index strength (34%)            n=246 hit  40% avgR  -0.06        n=181 hit  47% avgR  +0.03        [-0.05, +0.11]  +0.03 / +0.03   +0.00    -0.01    no
   US overnight (S&P 500) (32%)            n=254 hit  37% avgR  -0.09        n=143 hit  34% avgR  -0.10        [-0.17, -0.02]  -0.14 / -0.06   -0.09    -0.13    no
-  USDINR + Brent (47%)                    n=340 hit  45% avgR  +0.04        n=252 hit  44% avgR  +0.04        [-0.02, +0.11]  +0.06 / +0.02   +0.01    -0.00    YES
+  USDINR + Brent (47%)                    n=341 hit  45% avgR  +0.04        n=251 hit  44% avgR  +0.04        [-0.03, +0.11]  +0.07 / +0.01   +0.01    +0.00    YES
 
   signal correlation (+1 call / −1 put / 0 none per day):
            engine  trend  donch     mr    vol    gap    dow     rs     us  macro
@@ -324,32 +324,32 @@ F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules
   macro     +0.14  +0.06  +0.13  -0.09  -0.01  -0.07      ·  +0.06  +0.02  +1.00
 
 G. ENSEMBLE VOTE (members = strategies with a positive TRAIN edge, n ≥ 20: gap, macro; trade when ≥ k members agree and they are the majority; k and VIX veto chosen on TRAIN)
-  TRAIN k / veto table: k1 n=397 +0.07R · k2 n=44 +0.10R · k1/v90 n=361 +0.08R · k2/v90 n=39 +0.07R · k1/v80 n=334 +0.07R · k2/v80 n=35 +0.03R
-  chosen on TRAIN: k = 1 of 2, skip when VIX percentile > 90 (train n=361, avgR +0.08, t=2.62)
+  TRAIN k / veto table: k1 n=397 +0.07R · k2 n=45 +0.10R · k1/v90 n=361 +0.08R · k2/v90 n=40 +0.06R · k1/v80 n=333 +0.08R · k2/v80 n=35 +0.03R
+  chosen on TRAIN: k = 1 of 2, skip when VIX percentile > 90 (train n=361, avgR +0.08, t=2.63)
   option selection for the vote (TRAIN search → OOS gate):
-    strike (delta aim / ITM1-ATM-OTM1)                  delta 0.55 → delta 0.3                   test R  +0.10 n=231  ADOPT
+    strike (delta aim / ITM1-ATM-OTM1)                  delta 0.55 → delta 0.3                   test R  +0.10 n=230  ADOPT
   TRAIN vote                n=361 hit  47% avgR  +0.14
-  TEST vote                 n=231 hit  44% avgR  +0.10  CI [+0.00, +0.21]  · fold A n=123 hit  44% avgR  +0.15 · fold B n=108 hit  44% avgR  +0.04
+  TEST vote                 n=230 hit  44% avgR  +0.10  CI [-0.01, +0.23]  · fold A n=123 hit  45% avgR  +0.16 · fold B n=107 hit  43% avgR  +0.04
   TEST current rule         n= 77 hit  36% avgR  +0.00  · fold A +0.06 · fold B -0.05
-    ✓ beats the current rule in fold A (+0.15 vs +0.06R)
+    ✓ beats the current rule in fold A (+0.16 vs +0.06R)
     ✓ beats the current rule in fold B (+0.04 vs -0.05R)
     ✓ full TEST margin ≥ 0.05R (+0.10 vs +0.00R)
-    ✓ TEST n 231 ≥ 20 and ≥ 60% of default (60)
+    ✓ TEST n 230 ≥ 20 and ≥ 60% of default (60)
     ✓ positive under every IV/slippage stress row (+0.13 / +0.08 / +0.05 / +0.06 / +0.02)
   → ENSEMBLE ADOPTED: the app trades the vote for BANKNIFTY
 
 ======================================================================================================================
-SENSEX  (^BSESN)   data 2021-10-28 → 2026-12-09  ·  TRAIN 2021-10-28 → 2024-11-21 (756 sessions)  ·  TEST 2024-11-22 → 2026-12-09 (504 sessions)  ·  lot 20  ·  IV = ^INDIAVIX × 1 + put skew
+SENSEX  (^BSESN)   data 2021-10-29 → 2026-12-10  ·  TRAIN 2021-10-29 → 2024-11-22 (756 sessions)  ·  TEST 2024-11-25 → 2026-12-10 (504 sessions)  ·  lot 20  ·  IV = ^INDIAVIX × 1 + put skew
 ======================================================================================================================
 
 A. DIRECTION SIGNAL (underlying only)
   Directional underlying return after the signal, entry at next OPEN → close of day 1 / 2 / 3 (bp, after nothing: pure direction, no option costs).
 
   Mean reversion after big days (all days, no signal needed): sign = +1 continuation, −1 reversal of the last close-to-close move; return of next day open→close in bp (direction = same as the big move):
-  |move| ≥ 1σ: TRAIN n=238   -7.1bp | TEST n=167   -4.1bp
-  |move| ≥ 1.5σ: TRAIN n=107  -20.5bp | TEST n= 69   -5.1bp
-  |move| ≥ 2σ: TRAIN n= 41  -34.0bp | TEST n= 22  -11.8bp
-  |move| ≥ 2.5σ: TRAIN n= 14  -67.3bp | TEST n=  7  -30.3bp
+  |move| ≥ 1σ: TRAIN n=238   -7.6bp | TEST n=166   -4.0bp
+  |move| ≥ 1.5σ: TRAIN n=107  -21.5bp | TEST n= 68   -5.0bp
+  |move| ≥ 2σ: TRAIN n= 41  -36.5bp | TEST n= 21  -11.8bp
+  |move| ≥ 2.5σ: TRAIN n= 14  -74.6bp | TEST n=  6  -33.6bp
   mix 0.3/0.7/0 @65                 TRAIN n= 84 hit  50%    -9/  -17/  -40bp  | TEST n= 61 hit  39%    -7/  -11/  -25bp
   mix 0/1/0 @65                     TRAIN n=102 hit  48%    -5/   -9/  -15bp  | TEST n=112 hit  48%    +2/   +3/   +1bp
   mix 0.15/0.85/0 @65               TRAIN n= 81 hit  51%    -3/   -4/  -18bp  | TEST n= 86 hit  48%    +1/   +8/   +7bp
@@ -360,8 +360,8 @@ A. DIRECTION SIGNAL (underlying only)
   mix 0.15/0.55/0.3 @65             TRAIN n= 64 hit  56%    +3/   -6/  -31bp  | TEST n= 83 hit  46%    +0/  +13/  +13bp
   mix 0/0.5/0.5 @65                 TRAIN n= 67 hit  54%    +4/  -21/  -45bp  | TEST n=101 hit  48%    +1/   +9/   +4bp
   mix 0.5/0.3/0.2 @65               TRAIN n= 80 hit  54%    -3/  -12/  -33bp  | TEST n= 51 hit  47%   +11/   +2/   +8bp
-  mix 0.7/0.3/0 @65                 TRAIN n=103 hit  47%   -10/  -14/  -26bp  | TEST n= 58 hit  38%    +2/   +1/  +17bp
-  default mix, threshold 55         TRAIN n=451 hit  49%    -3/   -1/   -6bp  | TEST n=301 hit  47%    +1/   -0/   -4bp
+  mix 0.7/0.3/0 @65                 TRAIN n=104 hit  46%   -10/  -14/  -26bp  | TEST n= 57 hit  39%    +2/   +1/  +17bp
+  default mix, threshold 55         TRAIN n=451 hit  49%    -3/   -1/   -6bp  | TEST n=302 hit  47%    +1/   -0/   -4bp
   default mix, threshold 60         TRAIN n=216 hit  47%    -4/  -11/  -22bp  | TEST n=152 hit  45%    +0/   -2/   +1bp
   default mix, threshold 65         TRAIN n= 84 hit  50%    -9/  -17/  -40bp  | TEST n= 61 hit  39%    -7/  -11/  -25bp
   default mix, threshold 70         TRAIN n= 23 hit  57%   -11/   -2/  +23bp  | TEST n= 19 hit  32%   -18/  -38/  -28bp
@@ -465,20 +465,20 @@ E. ROBUSTNESS on TEST (avgR; does the edge survive other IV levels and double sl
   slippage ×2              default  -0.21R (n=61)   adopted  +0.14R (n=86)
   slippage ×3              default  -0.24R (n=61)   adopted  +0.10R (n=86)
 
-F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules · TRAIN 2021-10-28 → 2024-11-21 · TEST fold A 2024-11-22 → 2025-11-27 · fold B 2025-11-28 → 2026-12-09)
-  gap rule (TRAIN choice): FOLLOW opening gaps ≥ 0.4×ATR (train n=213, avgR -0.01)
-  weekday / expiry-day open→close on TRAIN (bias kept only if |t| ≥ 2.6 and n ≥ 30): Mon n=140 +1.3bp t=+0.2 · Tue n=0 +0.0bp t=+0.0 · Wed n=151 -4.5bp t=-0.8 · Thu n=154 -11.2bp t=-2.0 · Fri n=151 -1.9bp t=-0.3 · expiry day n=160 -0.4bp t=-0.1
+F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules · TRAIN 2021-10-29 → 2024-11-22 · TEST fold A 2024-11-25 → 2025-11-28 · fold B 2025-12-01 → 2026-12-10)
+  gap rule (TRAIN choice): FOLLOW opening gaps ≥ 0.4×ATR (train n=214, avgR -0.01)
+  weekday / expiry-day open→close on TRAIN (bias kept only if |t| ≥ 2.6 and n ≥ 30): Mon n=141 +1.2bp t=+0.2 · Tue n=0 +0.0bp t=+0.0 · Wed n=151 -4.5bp t=-0.8 · Thu n=154 -11.2bp t=-2.0 · Fri n=150 -1.3bp t=-0.2 · expiry day n=160 -0.4bp t=-0.1
   strategy (% of days with a signal)      TRAIN                             TEST                              95% CI          fold A / B      IV×1.25  slip×2   eligible
   Engine score (13%)                      n= 81 hit  38% avgR  -0.09        n= 86 hit  41% avgR  +0.19        [-0.13, +0.55]  -0.11 / +0.38   +0.04    +0.14    no
-  EMA20/50+ADX trend (44%)                n=324 hit  36% avgR  -0.13        n=228 hit  37% avgR  -0.08        [-0.25, +0.09]  -0.27 / +0.15   -0.17    -0.12    no
+  EMA20/50+ADX trend (44%)                n=324 hit  36% avgR  -0.13        n=229 hit  37% avgR  -0.09        [-0.23, +0.09]  -0.27 / +0.15   -0.17    -0.12    no
   Donchian-20 breakout (15%)              n=124 hit  35% avgR  -0.18        n= 65 hit  31% avgR  +0.00        [-0.38, +0.44]  -0.35 / +0.29   -0.12    -0.05    no
   RSI(2)/%B mean reversion (13%)          n=102 hit  23% avgR  -0.39        n= 61 hit  48% avgR  +0.19        [-0.13, +0.54]  -0.10 / +0.51   +0.05    +0.15    no
-  VIX regime (10%)                        n= 72 hit  29% avgR  -0.17        n= 48 hit  42% avgR  +0.18        [-0.36, +0.71]  +0.63 / -0.18   +0.00    +0.14    no
-  Opening gap (27%)                       n=213 hit  41% avgR  -0.01        n=128 hit  34% avgR  -0.12        [-0.34, +0.17]  +0.02 / -0.22   -0.19    -0.15    no
+  VIX regime (9%)                         n= 71 hit  30% avgR  -0.17        n= 48 hit  42% avgR  +0.18        [-0.36, +0.71]  +0.63 / -0.18   +0.00    +0.14    no
+  Opening gap (27%)                       n=214 hit  41% avgR  -0.01        n=127 hit  35% avgR  -0.11        [-0.33, +0.14]  +0.00 / -0.21   -0.19    -0.15    no
   Weekday/expiry seasonality (0%)         n=  0                             n=  0                             –               +0.00 / +0.00   +0.00    +0.00    no
-  Bank vs index strength (33%)            n=220 hit  37% avgR  -0.03        n=191 hit  40% avgR  +0.15        [-0.06, +0.41]  +0.41 / -0.04   -0.00    +0.11    no
-  US overnight (S&P 500) (32%)            n=255 hit  40% avgR  -0.05        n=143 hit  31% avgR  -0.24        [-0.45, -0.01]  -0.08 / -0.39   -0.28    -0.28    no
-  USDINR + Brent (47%)                    n=340 hit  39% avgR  -0.04        n=252 hit  40% avgR  +0.11        [-0.07, +0.29]  +0.12 / +0.09   -0.03    +0.06    no
+  Bank vs index strength (33%)            n=220 hit  37% avgR  -0.03        n=191 hit  40% avgR  +0.15        [-0.06, +0.41]  +0.39 / -0.03   -0.00    +0.11    no
+  US overnight (S&P 500) (32%)            n=254 hit  40% avgR  -0.05        n=143 hit  31% avgR  -0.24        [-0.45, -0.01]  -0.08 / -0.39   -0.28    -0.28    no
+  USDINR + Brent (47%)                    n=341 hit  39% avgR  -0.04        n=251 hit  41% avgR  +0.11        [-0.06, +0.31]  +0.14 / +0.08   -0.03    +0.06    no
 
   signal correlation (+1 call / −1 put / 0 none per day):
            engine  trend  donch     mr    vol    gap    dow     rs     us  macro
@@ -486,88 +486,88 @@ F. INDEPENDENT STRATEGIES (each traded with the ADOPTED strike/expiry/exit rules
   trend     +0.43  +1.00  +0.32  +0.00  -0.07  -0.04      ·  +0.06  +0.00  +0.12
   donch     +0.56  +0.32  +1.00  -0.28  +0.04  +0.04      ·  +0.09  +0.03  +0.12
   mr        -0.18  +0.00  -0.28  +1.00  -0.05  -0.09      ·  +0.01  -0.08  -0.05
-  vol       +0.01  -0.07  +0.04  -0.05  +1.00  -0.01      ·  +0.05  +0.03  -0.01
+  vol       +0.01  -0.07  +0.04  -0.05  +1.00  -0.01      ·  +0.05  +0.04  -0.01
   gap       +0.03  -0.04  +0.04  -0.09  -0.01  +1.00      ·  +0.04  +0.38  +0.06
   dow           ·      ·      ·      ·      ·      ·      ·      ·      ·      ·
   rs        +0.05  +0.06  +0.09  +0.01  +0.05  +0.04      ·  +1.00  +0.02  +0.06
-  us        +0.04  +0.00  +0.03  -0.08  +0.03  +0.38      ·  +0.02  +1.00  +0.02
+  us        +0.04  +0.00  +0.03  -0.08  +0.04  +0.38      ·  +0.02  +1.00  +0.02
   macro     +0.12  +0.12  +0.12  -0.05  -0.01  +0.06      ·  +0.06  +0.02  +1.00
 
 G. ENSEMBLE VOTE (members = strategies with a positive TRAIN edge, n ≥ 20: none; trade when ≥ k members agree and they are the majority; k and VIX veto chosen on TRAIN)
   No strategy had a positive after-cost edge on TRAIN: nothing to vote with.
 
 ======================================================================================================================
-STOCK FUTURES  (148 F&O stocks · 2021-09-02 → 2026-12-10 · TRAIN → 2024-11-23 · TEST 2024-11-23 → ; lots 148 from NSE list, 0 estimated from the ₹15 lakh minimum contract)
+STOCK FUTURES  (148 F&O stocks · 2021-09-03 → 2026-12-11 · TRAIN → 2024-11-26 · TEST 2024-11-26 → ; lots 148 from NSE list, 0 estimated from the ₹15 lakh minimum contract)
 ======================================================================================================================
   Trades: signal at the close, enter next OPEN (slippage 0.03%), stop/target in ATR, time exit; one open trade per stock; futures costs incl. STT 0.05% sell side from 1-Apr-2026. R = P&L / (stop distance × lot).
   Note: trades across stocks are correlated (same market days), so t-statistics are optimistic; trust TEST averages and CI, not t.
 
 A. SIGNAL FAMILIES (each at its best TRAIN threshold; default exit 1.5 ATR stop / 2.25 ATR target / 10 sessions)
   family · sides · thr        TRAIN                                           TEST
-  swing · both · 65           n=11088 hit  45% avgR  +0.01 exp  -0.02%        n=7674 hit  43% avgR  -0.05 exp  -0.21%
-  swing · long · 65           n=7576 hit  48% avgR  +0.07 exp  +0.31%         n=4579 hit  44% avgR  -0.03 exp  -0.03%
+  swing · both · 65           n=11102 hit  45% avgR  +0.01 exp  -0.02%        n=7692 hit  43% avgR  -0.05 exp  -0.20%
+  swing · long · 65           n=7589 hit  48% avgR  +0.07 exp  +0.31%         n=4602 hit  44% avgR  -0.03 exp  -0.02%
   swing · short · 90          n=  80 hit  40% avgR  -0.18 exp  -1.29%         n= 116 hit  33% avgR  -0.34 exp  -1.92%
-  short · both · 65           n=8877 hit  44% avgR  +0.01 exp  -0.02%         n=5897 hit  43% avgR  -0.07 exp  -0.32%
-  short · long · 60           n=7487 hit  47% avgR  +0.07 exp  +0.31%         n=4123 hit  44% avgR  -0.04 exp  -0.06%
-  short · short · 90          n= 300 hit  33% avgR  -0.23 exp  -1.16%         n= 367 hit  37% avgR  -0.24 exp  -1.37%
-  medium · both · 60          n=11285 hit  46% avgR  +0.05 exp  +0.25%        n=6837 hit  42% avgR  -0.06 exp  -0.28%
-  medium · long · 60          n=9087 hit  48% avgR  +0.08 exp  +0.41%         n=4124 hit  43% avgR  -0.04 exp  -0.09%
-  medium · short · 90         n= 285 hit  39% avgR  -0.16 exp  -1.15%         n= 359 hit  41% avgR  -0.13 exp  -0.81%
-  blend · both · 65           n=9301 hit  45% avgR  +0.02 exp  +0.05%         n=6159 hit  43% avgR  -0.07 exp  -0.30%
-  blend · long · 60           n=8390 hit  47% avgR  +0.07 exp  +0.30%         n=4631 hit  44% avgR  -0.04 exp  -0.07%
-  blend · short · 85          n= 183 hit  37% avgR  -0.18 exp  -0.93%         n= 262 hit  36% avgR  -0.28 exp  -1.56%
-  mom63 · both · 90           n=4476 hit  45% avgR  -0.02 exp  +0.05%         n=3107 hit  45% avgR  -0.01 exp  -0.10%
-  mom63 · long · 60           n=7902 hit  48% avgR  +0.07 exp  +0.38%         n=5391 hit  45% avgR  -0.01 exp  +0.05%
-  mom63 · short · 90          n=2168 hit  42% avgR  -0.10 exp  -0.38%         n=1547 hit  43% avgR  -0.07 exp  -0.47%
-  mom126 · both · 90          n=4141 hit  46% avgR  +0.04 exp  +0.26%         n=2941 hit  45% avgR  -0.02 exp  -0.13%
-  mom126 · long · 60          n=7570 hit  48% avgR  +0.09 exp  +0.48%         n=5176 hit  45% avgR  -0.00 exp  +0.05%
-  mom126 · short · 90         n=1985 hit  44% avgR  -0.03 exp  -0.18%         n=1456 hit  44% avgR  -0.03 exp  -0.31%
-  brk55 · both · 60           n=3009 hit  42% avgR  -0.06 exp  -0.34%         n=1964 hit  41% avgR  -0.11 exp  -0.49%
-  brk55 · long · 60           n=2248 hit  43% avgR  -0.03 exp  -0.14%         n=1148 hit  42% avgR  -0.06 exp  -0.16%
-  brk55 · short · 60          n= 761 hit  37% avgR  -0.17 exp  -0.94%         n= 816 hit  38% avgR  -0.17 exp  -0.96%
-  rsi · both · 65             n=2205 hit  51% avgR  +0.12 exp  +0.67%         n=1408 hit  43% avgR  -0.03 exp  -0.14%
-  rsi · long · 65             n=1685 hit  53% avgR  +0.17 exp  +0.90%         n= 876 hit  42% avgR  -0.07 exp  -0.32%
+  short · both · 65           n=8883 hit  44% avgR  +0.01 exp  -0.02%         n=5925 hit  43% avgR  -0.07 exp  -0.32%
+  short · long · 60           n=7494 hit  47% avgR  +0.07 exp  +0.30%         n=4150 hit  44% avgR  -0.03 exp  -0.06%
+  short · short · 90          n= 301 hit  34% avgR  -0.22 exp  -1.09%         n= 363 hit  37% avgR  -0.24 exp  -1.37%
+  medium · both · 60          n=11287 hit  46% avgR  +0.05 exp  +0.25%        n=6852 hit  42% avgR  -0.06 exp  -0.27%
+  medium · long · 60          n=9085 hit  48% avgR  +0.08 exp  +0.41%         n=4132 hit  43% avgR  -0.04 exp  -0.09%
+  medium · short · 90         n= 285 hit  39% avgR  -0.16 exp  -1.15%         n= 359 hit  41% avgR  -0.13 exp  -0.79%
+  blend · both · 65           n=9306 hit  45% avgR  +0.02 exp  +0.05%         n=6179 hit  43% avgR  -0.07 exp  -0.30%
+  blend · long · 60           n=8389 hit  47% avgR  +0.07 exp  +0.30%         n=4662 hit  44% avgR  -0.03 exp  -0.06%
+  blend · short · 85          n= 185 hit  37% avgR  -0.17 exp  -0.89%         n= 261 hit  36% avgR  -0.28 exp  -1.66%
+  mom63 · both · 90           n=4471 hit  45% avgR  -0.02 exp  +0.06%         n=3114 hit  44% avgR  -0.01 exp  -0.11%
+  mom63 · long · 60           n=7906 hit  48% avgR  +0.07 exp  +0.39%         n=5392 hit  45% avgR  -0.01 exp  +0.06%
+  mom63 · short · 90          n=2162 hit  42% avgR  -0.10 exp  -0.35%         n=1551 hit  43% avgR  -0.07 exp  -0.49%
+  mom126 · both · 90          n=4139 hit  46% avgR  +0.05 exp  +0.27%         n=2940 hit  45% avgR  -0.02 exp  -0.14%
+  mom126 · long · 60          n=7571 hit  48% avgR  +0.09 exp  +0.48%         n=5181 hit  45% avgR  -0.00 exp  +0.06%
+  mom126 · short · 90         n=1982 hit  44% avgR  -0.03 exp  -0.16%         n=1459 hit  45% avgR  -0.03 exp  -0.33%
+  brk55 · both · 60           n=3011 hit  41% avgR  -0.07 exp  -0.35%         n=1975 hit  40% avgR  -0.11 exp  -0.51%
+  brk55 · long · 60           n=2250 hit  43% avgR  -0.03 exp  -0.15%         n=1155 hit  42% avgR  -0.06 exp  -0.16%
+  brk55 · short · 60          n= 761 hit  37% avgR  -0.17 exp  -0.94%         n= 820 hit  38% avgR  -0.17 exp  -1.00%
+  rsi · both · 65             n=2206 hit  51% avgR  +0.12 exp  +0.67%         n=1407 hit  43% avgR  -0.03 exp  -0.16%
+  rsi · long · 65             n=1686 hit  53% avgR  +0.17 exp  +0.90%         n= 874 hit  41% avgR  -0.07 exp  -0.34%
   rsi · short · 75            n=  65 hit  46% avgR  +0.02 exp  +0.00%         n=  48 hit  42% avgR  -0.05 exp  -0.19%
 
 B. COORDINATE SEARCH on TRAIN (238 configurations)
-  pass 1 · signal family                                                                → rsi  (train t=3.40)
-  pass 1 · threshold (rating ≥ x long / ≤ 100−x short; momentum percentile; RSI extreme) → 65  (train t=3.96)
-  pass 1 · which side                                                                   → long  (train t=4.66)
-  pass 1 · stop (× ATR)                                                                 → 2  (train t=4.86)
-  pass 1 · target (× ATR, 0 = none)                                                     → 4.5  (train t=4.98)
+  pass 1 · signal family                                                                → rsi  (train t=3.41)
+  pass 1 · threshold (rating ≥ x long / ≤ 100−x short; momentum percentile; RSI extreme) → 65  (train t=3.97)
+  pass 1 · which side                                                                   → long  (train t=4.68)
+  pass 1 · stop (× ATR)                                                                 → 2  (train t=4.88)
+  pass 1 · target (× ATR, 0 = none)                                                     → 4.5  (train t=5.00)
   pass 1 · max holding (sessions)                                                       → 30  (train t=6.22)
-  pass 2 · signal family                                                                → mom63  (train t=10.07)
-  pass 2 · threshold (rating ≥ x long / ≤ 100−x short; momentum percentile; RSI extreme) → 60  (train t=10.48)
-  pass 2 · which side                                                                   → long  (train t=10.48)
-  pass 2 · stop (× ATR)                                                                 → 3  (train t=10.70)
-  pass 2 · target (× ATR, 0 = none)                                                     → 6  (train t=10.91)
-  pass 2 · max holding (sessions)                                                       → 30  (train t=10.91)
+  pass 2 · signal family                                                                → mom63  (train t=10.21)
+  pass 2 · threshold (rating ≥ x long / ≤ 100−x short; momentum percentile; RSI extreme) → 60  (train t=10.54)
+  pass 2 · which side                                                                   → long  (train t=10.54)
+  pass 2 · stop (× ATR)                                                                 → 3  (train t=10.64)
+  pass 2 · target (× ATR, 0 = none)                                                     → 6  (train t=10.83)
+  pass 2 · max holding (sessions)                                                       → 30  (train t=10.83)
 
 C. OUT-OF-SAMPLE GATE
-  sides     both → long              trainΔt  +8.92  train R  +0.06  test R  -0.05 (n=3646)  keep default
-  hold      10 → 30                  trainΔt  +2.84  train R  -0.01  test R  -0.07 (n=5245)  keep default
-  thr       70 → 60                  trainΔt  +1.36  train R  +0.00  test R  -0.05 (n=9184)  keep default
-  tgtAtr    2.25 → 6                 trainΔt  +1.28  train R  +0.02  test R  -0.06 (n=5337)  keep default
-  stopAtr   1.5 → 3                  trainΔt  +1.13  train R  +0.00  test R  -0.03 (n=5657)  ADOPT
-  fam       swing → mom63            trainΔt  +0.52  train R  -0.01  test R  -0.01 (n=6631)  keep default
+  sides     both → long              trainΔt  +8.81  train R  +0.06  test R  -0.05 (n=3670)  keep default
+  hold      10 → 30                  trainΔt  +2.76  train R  -0.01  test R  -0.07 (n=5262)  keep default
+  thr       70 → 60                  trainΔt  +1.29  train R  +0.00  test R  -0.04 (n=9209)  keep default
+  tgtAtr    2.25 → 6                 trainΔt  +1.04  train R  +0.02  test R  -0.06 (n=5357)  keep default
+  stopAtr   1.5 → 3                  trainΔt  +1.01  train R  +0.00  test R  -0.03 (n=5678)  ADOPT
+  fam       swing → mom63            trainΔt  +0.54  train R  -0.01  test R  -0.00 (n=6680)  keep default
 
 D. RESULT (after costs)
-  default TRAIN              n=9019  hit  44%  avgR  -0.00  exp   -0.1%/trade  PF  0.93  maxDD 150.2R  worst -3.77R  t=-0.14
-  default TEST               n=6220  hit  43%  avgR  -0.07  exp   -0.3%/trade  PF  0.88  maxDD 429.8R  worst -3.09R  t=-4.87
-  ADOPTED TRAIN              n=8085  hit  51%  avgR  +0.00  exp   -0.1%/trade  PF  0.92  maxDD  72.6R  worst -1.88R  t= 0.44
-  ADOPTED TEST               n=5657  hit  50%  avgR  -0.03  exp   -0.3%/trade  PF  0.89  maxDD 185.9R  worst -6.55R  t=-3.71
-  ADOPTED test avgR 95% CI [-0.05, -0.02] · adopted: {"fam":"swing","thr":70,"sides":"both","stopAtr":3,"tgtAtr":2.25,"hold":10}
-  side long   (adopted signal/exit)  TRAIN n=5354 hit  55% avgR  +0.05 exp  +0.42%   TEST n=3277 hit  52% avgR  -0.01 exp  -0.00%
-  side short  (adopted signal/exit)  TRAIN n=2738 hit  43% avgR  -0.10 exp  -1.09%   TEST n=2388 hit  48% avgR  -0.06 exp  -0.72%
+  default TRAIN              n=9030  hit  44%  avgR  -0.00  exp   -0.1%/trade  PF  0.93  maxDD 154.8R  worst -3.77R  t=-0.21
+  default TEST               n=6242  hit  43%  avgR  -0.07  exp   -0.3%/trade  PF  0.88  maxDD 422.4R  worst -3.09R  t=-4.75
+  ADOPTED TRAIN              n=8100  hit  51%  avgR  +0.00  exp   -0.1%/trade  PF  0.92  maxDD  74.6R  worst -1.88R  t= 0.36
+  ADOPTED TEST               n=5678  hit  50%  avgR  -0.03  exp   -0.3%/trade  PF  0.90  maxDD 179.0R  worst -6.55R  t=-3.52
+  ADOPTED test avgR 95% CI [-0.05, -0.01] · adopted: {"fam":"swing","thr":70,"sides":"both","stopAtr":3,"tgtAtr":2.25,"hold":10}
+  side long   (adopted signal/exit)  TRAIN n=5365 hit  55% avgR  +0.05 exp  +0.41%   TEST n=3300 hit  52% avgR  -0.01 exp  +0.00%
+  side short  (adopted signal/exit)  TRAIN n=2742 hit  43% avgR  -0.10 exp  -1.10%   TEST n=2386 hit  49% avgR  -0.06 exp  -0.71%
 
-E. FAMILY VOTE (members with a positive TRAIN edge: swing@65, short@65, medium@60, blend@65, mom126@90, rsi@65; exits = adopted; k chosen on TRAIN; TEST folds split at 2025-12-01)
-  k=1: TRAIN n=11950 hit  53% avgR  +0.02 exp  +0.20%
-  k=2: TRAIN n=9640 hit  53% avgR  +0.02 exp  +0.17%
-  k=3: TRAIN n=7947 hit  53% avgR  +0.02 exp  +0.14%
-  k=4: TRAIN n=5383 hit  53% avgR  +0.03 exp  +0.20%
-  k=5: TRAIN n=1631 hit  54% avgR  +0.04 exp  +0.39%
+E. FAMILY VOTE (members with a positive TRAIN edge: swing@65, short@65, medium@60, blend@65, mom126@90, rsi@65; exits = adopted; k chosen on TRAIN; TEST folds split at 2025-12-02)
+  k=1: TRAIN n=11961 hit  53% avgR  +0.02 exp  +0.20%
+  k=2: TRAIN n=9653 hit  53% avgR  +0.02 exp  +0.16%
+  k=3: TRAIN n=7959 hit  53% avgR  +0.02 exp  +0.14%
+  k=4: TRAIN n=5395 hit  53% avgR  +0.03 exp  +0.19%
+  k=5: TRAIN n=1633 hit  54% avgR  +0.04 exp  +0.39%
   k=6: TRAIN n=   0 hit   –% avgR  +0.00 exp  +0.00%
-  k=1 TEST n=8031 hit  50% avgR  -0.02 exp  -0.21% CI [-0.04, -0.01] · fold A -0.04R · fold B -0.01R → NOT adopted, stock F&O stays OFF
+  k=1 TEST n=8049 hit  50% avgR  -0.02 exp  -0.21% CI [-0.04, -0.01] · fold A -0.04R · fold B -0.01R → NOT adopted, stock F&O stays OFF
 
 ======================================================================================================================
 SUMMARY (what changes in the app)
@@ -576,9 +576,9 @@ SUMMARY (what changes in the app)
   BANKNIFTY  2 parameter(s) tuned: mix, hold · TEST avgR +0.00 (default -0.18), exp +0.1%/trade, hit 36%, n=77 · calls ON · fragile: edge disappears under IV×/slippage stress
   SENSEX     1 parameter(s) tuned: mix · TEST avgR +0.19 (default -0.16), exp +9.5%/trade, hit 41%, n=86 · calls ON
   NIFTY vote 2 of 10 strategies with a TRAIN edge (engine, gap), k=1 · not adopted · TEST +0.33R n=117 · best single OOS: engine +0.34R, vol +0.23R
-  BANKNIFTY vote 2 of 10 strategies with a TRAIN edge (gap, macro), k=1 · ADOPTED · TEST +0.10R n=231 · best single OOS: mr +0.07R, donch +0.06R
+  BANKNIFTY vote 2 of 10 strategies with a TRAIN edge (gap, macro), k=1 · ADOPTED · TEST +0.10R n=230 · best single OOS: mr +0.07R, donch +0.06R
   SENSEX vote 0 of 10 strategies with a TRAIN edge (none) · not adopted · best single OOS: mr +0.19R, engine +0.19R
-  STOCKS vote 6 families · not adopted · TEST -0.02R n=8031
-  STOCKS     tuned: stopAtr · swing both thr 70; TEST avgR -0.03 (default -0.07), n=5657 · OFF: no OOS edge
+  STOCKS vote 6 families · not adopted · TEST -0.02R n=8049
+  STOCKS     tuned: stopAtr · swing both thr 70; TEST avgR -0.03 (default -0.07), n=5678 · OFF: no OOS edge
 
 Runtime 0.3 min.
