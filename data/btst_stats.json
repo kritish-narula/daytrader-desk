@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-21T10:04:18.462Z",
+ "generatedAt": "2026-12-22T10:04:37.346Z",
  "stocks": 80,
  "costNote": "Returns are before costs; a BTST round trip costs roughly 0.25% (delivery STT both sides + charges).",
  "bands": [
@@ -14,30 +14,30 @@
   },
   {
    "band": "70–79",
-   "n": 1399,
+   "n": 1397,
    "upPct": 55.5,
-   "avgRet": 0.246,
-   "avgGap": 0.234,
+   "avgRet": 0.244,
+   "avgGap": 0.233,
    "t1Pct": 27.9,
    "stopPct": 41.1
   },
   {
    "band": "60–69",
-   "n": 3050,
+   "n": 3046,
    "upPct": 54.8,
-   "avgRet": 0.17,
-   "avgGap": 0.21,
+   "avgRet": 0.168,
+   "avgGap": 0.209,
    "t1Pct": 27.1,
-   "stopPct": 42.3
+   "stopPct": 42.4
   },
   {
    "band": "below 60",
-   "n": 77168,
+   "n": 77174,
    "upPct": 50.4,
-   "avgRet": 0.061,
-   "avgGap": 0.116,
+   "avgRet": 0.06,
+   "avgGap": 0.115,
    "t1Pct": 21.3,
-   "stopPct": 39.4
+   "stopPct": 39.5
   }
  ]
 }
