@@ -1,5 +1,5 @@
 {
- "v": 69,
+ "v": 70,
  "date": "2026-12-29",
  "labels": {
   "swing: EMA # above EMA #": "EMA 9 above EMA 21",
@@ -416,37 +416,6 @@
   }
  },
  "history": [
-  {
-   "v": 27,
-   "date": "2026-11-27",
-   "samples": 51837,
-   "metrics": {
-    "swing": {
-     "train": -0.0202,
-     "trainNew": -0.018,
-     "test": -0.0142,
-     "testNew": -0.013,
-     "adopted": false,
-     "n": 18157
-    },
-    "short": {
-     "train": -0.0521,
-     "trainNew": -0.0462,
-     "test": 0.0321,
-     "testNew": 0.0341,
-     "adopted": false,
-     "n": 17760
-    },
-    "medium": {
-     "train": 0.0284,
-     "trainNew": 0.0318,
-     "test": 0.0646,
-     "testNew": 0.0581,
-     "adopted": false,
-     "n": 15920
-    }
-   }
-  },
   {
    "v": 29,
    "date": "2026-11-27",
@@ -1193,6 +1162,37 @@
   },
   {
    "v": 69,
+   "date": "2026-12-29",
+   "samples": 51757,
+   "metrics": {
+    "swing": {
+     "train": -0.0003,
+     "trainNew": 0.0014,
+     "test": 0.0171,
+     "testNew": 0.0159,
+     "adopted": false,
+     "n": 18080
+    },
+    "short": {
+     "train": -0.0273,
+     "trainNew": -0.0205,
+     "test": 0.0405,
+     "testNew": 0.0353,
+     "adopted": false,
+     "n": 17757
+    },
+    "medium": {
+     "train": 0.0459,
+     "trainNew": 0.0494,
+     "test": 0.0814,
+     "testNew": 0.0718,
+     "adopted": false,
+     "n": 15920
+    }
+   }
+  },
+  {
+   "v": 70,
    "date": "2026-12-29",
    "samples": 51757,
    "metrics": {
