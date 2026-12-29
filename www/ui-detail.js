@@ -307,7 +307,10 @@ function drawDetail(isRefresh) {
   for (const x of HZ) RH[x] = hzRate(row, x, mkt);
   const sel = S.hz === 'overall' || !RH[S.hz] ? 'overall' : S.hz;
   const top = sel === 'overall' ? Object.assign({ label: 'Overall rating' }, R) : Object.assign({ label: H[sel].label + ' rating' }, RH[sel]);
-  const k = sel === 'overall' ? (HZ.filter(x => RH[x]).sort((a, b) => Math.abs(RH[b].rating - 50) - Math.abs(RH[a].rating - 50))[0] || 'swing') : sel, h = H[k], Rk = RH[k] || {};
+  // Overall view: show the daily horizon that AGREES with the overall rating (highest when overall ≥ 50, lowest below) — never let a
+  // one-candle intraday swing headline a stock whose daily horizons say the opposite. Intraday is shown when the user picks it.
+  const dailyHz = HZ.filter(x => x !== 'intraday' && RH[x] && !H[x].na), up = (R && R.rating != null ? R.rating : 50) >= 50;
+  const k = sel === 'overall' ? (dailyHz.sort((a, b) => up ? RH[b].rating - RH[a].rating : RH[a].rating - RH[b].rating)[0] || 'swing') : sel, h = H[k], Rk = RH[k] || {};
   // levels only when the edge-adjusted action agrees with the raw signal direction
   const L = Rk.dir && h.levels && h.dir === Rk.dir ? h.levels : null;
   const lvl = (l, s, x, cl) => `<div class="${cl}"><div class="l">${l}<em>${s}</em></div><div class="v">${fmt(x)}</div><div class="p">${L && s !== 'E' ? pct((x / L.entry - 1) * 100) : '&nbsp;'}</div></div>`;
@@ -331,7 +334,7 @@ function drawDetail(isRefresh) {
     </div></div></div>
    <div class="hzrow">${['overall', ...HZ].map(x => { const v = x === 'overall' ? R : RH[x]; return `<button data-h="${x}" class="hzc ${x === sel ? 'on' : ''}"><span>${x === 'overall' ? 'Overall' : H[x].label.replace(' term', '')}</span><b class="${!v ? 'mu' : vcls(v.rating)}">${v ? v.rating : '–'}</b></button>`; }).join('')}</div>
   </div>
-  <h3>What to do · ${esc(h.label)}${sel === 'overall' ? ' <span class="note">strongest horizon</span>' : ''}</h3>
+  <h3>What to do · ${esc(h.label)}${sel === 'overall' ? ` <span class="note">${up ? 'best' : 'weakest'} daily horizon</span>` : ''}</h3>
   <div class="card hz">${h.na ? `<div class="empty">Not enough history for ${h.label.toLowerCase()} analysis.</div>` : `
    <div class="top2"><span class="pill ${pillCls}">${Rk.action}</span><div style="flex:1"><div class="dw-r">${Rk.rating}<span class="mu">/100 ${esc(h.label.toLowerCase())} rating</span></div><div class="sub">⏱ ${h.dur}</div></div></div>
    <div class="meter"><i style="left:calc(${Rk.rating}% - 2px)"></i></div><div class="dw-scale"><span>Sell ≤42</span><span>Wait</span><span>Buy ≥58</span></div>
@@ -367,11 +370,24 @@ function drawDetail(isRefresh) {
   const cut = rest.indexOf('<h3>What to do');
   $('#dverd').innerHTML = cut > 0 ? rest.slice(0, cut) : '';
   $('#drest').innerHTML = cut > 0 ? rest.slice(cut) : rest;
+  foldSections($('#drest'));
   document.querySelectorAll('#dverd [data-h], #drest [data-h]').forEach(b => b.onclick = () => { S.hz = b.dataset.h; drawDetail(); });
   if (fresh) dcLoad(false);
   else if (isRefresh) { const cv = S.detail.cv; for (const r in cv.cache) if (DC_RANGES.find(x => x[0] === r)[1] === 'D') delete cv.cache[r]; dcLoad(true, cv.range === '1D' || cv.range === '5D'); }
   else drawPreview(true); // horizon change → new E/SL/T1/T2 lines
 }
 
+// declutter: deep-dive sections fold under their heading (tap to open; the app remembers which ones you keep open)
+const FOLD = ['Key statistics', '🧠', '🕯', 'Setups', 'Chart patterns', 'Candles & breakouts', 'EMA crossovers', 'News'];
+function foldSections(root) {
+  if (!root) return; const keep = store.get('openSecs', {});
+  [...root.querySelectorAll(':scope > h3')].forEach(h => {
+    const t = h.textContent.trim(), key = FOLD.find(f => t.startsWith(f)); if (!key) return;
+    const d = document.createElement('details'); d.className = 'dsec'; if (keep[key]) d.open = true;
+    const sm = document.createElement('summary'); while (h.firstChild) sm.appendChild(h.firstChild); d.appendChild(sm);
+    let n = h.nextElementSibling; while (n && n.tagName !== 'H3') { const nx = n.nextElementSibling; d.appendChild(n); n = nx; }
+    h.replaceWith(d); d.ontoggle = () => { const o = store.get('openSecs', {}); o[key] = d.open; store.set('openSecs', o); };
+  });
+}
 // keep chart colours in step with the light/dark theme
 new MutationObserver(() => { if (S.tab === 'detail' && S.detail && S.detail.cv && $('#pv')) drawPreview(true); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });

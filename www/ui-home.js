@@ -76,10 +76,15 @@ function moversHTML(sc, kind) {
 }
 function picksHTML(sc) {
   if (!sc || !sc.rows) return '<div class="empty">Run a scan to rank stocks by setup quality.</div>';
-  const top = rated(sc.rows, 'top').filter(x => x.rating >= 58).slice(0, 8);
-  return `<div class="list">${top.map((x, k) => rowHTML(x.r.sym, nameOf(x.r.sym), x.r.price, x.r.chg, x.rating, x.label, tagsOf(x.r), k + 1)).join('') || '<div class="empty">No buys rated 58+ in the last scan.</div>'}</div><p class="note">Scan ${new Date(sc.at).toLocaleTimeString()}</p>`;
+  const top = rated(sc.rows, 'top').filter(x => x.rating >= 58).slice(0, 5);
+  return `<div class="list">${top.map((x, k) => rowHTML(x.r.sym, nameOf(x.r.sym), x.r.price, x.r.chg, x.rating, x.label, tagsOf(x.r, 2), k + 1)).join('') || '<div class="empty">No buys rated 58+ in the last scan.</div>'}</div><p class="note">Scan ${new Date(sc.at).toLocaleTimeString()}</p>`;
 }
 
+// an IPO is open, or something happens today (opens / closes / allotment / listing) → show the IPO card on Home, else it lives under "More"
+function ipoToday() {
+  try { if (!window.Ipo || !Ipo.list) return false; const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    return Ipo.list().some(d => d.status === 'OPEN' || [d.openDate, d.closeDate, d.allotmentDate, d.listingDate].includes(t)); } catch (e) { return false; }
+}
 function vHome() {
   const m = MK[S.mkt], sc = S.scan[S.mkt], v = $('#view'), mkt = S.mkt;
   const QUICK = [['top', '⭐ Overall'], ['leaders', '🏆 Leaders'], ['breakout', '🚀 Breakouts'], ['near', '⏳ Near breakout'], ['patterns', '📐 Patterns'], ['intraday', '⚡ Intraday'], ['swing', 'Swing'], ['short', 'Short'], ['medium', 'Medium'], ['long', 'Long'], ['setups', '🧭 SMC / VCP'], ['cross', '✂️ EMA cross'], ['news', '📰 News'], ['sell', '🔻 Sells']];
@@ -88,21 +93,24 @@ function vHome() {
   v.innerHTML = `<div class="search"><input id="q" placeholder="Search ${mkt === 'IN' ? 'any NSE stock or index' : 'any global stock, e.g. AAPL'}" autocomplete="off"></div>
   <div id="sres"></div>${mkt === 'IN' && !MS.ok() ? `<div class="warn" id="msBan" style="cursor:pointer">${MS.cfg().apiKey ? 'mStock session expired. Tap to log in.' : 'Connect mStock for live prices. Tap to set up.'}</div>` : ''}
   ${marketSummaryHTML(m)}
-  ${window.flowsCardHTML ? flowsCardHTML() : ''}
-  ${mkt === 'IN' && window.ipoCardHTML ? ipoCardHTML() : ''}
-  ${window.morningCardHTML ? morningCardHTML() : ''}
-  ${window.tradesCardHTML ? tradesCardHTML() : ''}
   ${window.pfCardHTML ? pfCardHTML() : ''}
-  ${window.paperCardHTML ? paperCardHTML() : ''}
-  <div class="chips quick" id="quick">${QUICK.map(x => `<button data-q="${x[0]}">${x[1]}</button>`).join('')}</div>
-  <h3>Top rated today <a id="goScan">${sc ? 'Rescan' : 'Run scan'}</a></h3><div id="picks">${picksHTML(sc)}</div>
+  ${window.tradesCardHTML ? tradesCardHTML() : ''}
+  ${mkt === 'IN' && window.ipoCardHTML && ipoToday() ? ipoCardHTML() : ''}
+  <h3>Top picks today <a id="goScan">${sc ? 'See all' : 'Run scan'}</a></h3><div id="picks">${picksHTML(sc)}</div>
+  ${saved.length ? `<h3>Watchlist</h3><div id="wl"><div class="list">${saved.map(s => rowHTML(s, nameOf(s), null, null, null)).join('')}</div></div>` : '<div id="wl"></div>'}
+  <details class="hmore" id="hmore" ${store.get('homeMore', false) ? 'open' : ''}><summary>More today <span class="note">money flow · movers · auto-scan · paper league</span></summary>
+  ${window.flowsCardHTML ? flowsCardHTML() : ''}
+  ${window.morningCardHTML ? morningCardHTML() : ''}
   <h3>Market movers</h3><div class="mvtabs" id="mvtabs">${[['gain', '▲ Top gainers'], ['lose', '▼ Top losers'], ['act', '🔥 Most active']].map(x => `<button data-mv="${x[0]}" class="${S.homeMv === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div id="movers">${moversHTML(sc, S.homeMv)}</div>
-  <h3>Watchlist</h3><div id="wl">${saved.length ? '<div class="list">' + saved.map(s => rowHTML(s, nameOf(s), null, null, null)).join('') + '</div>' : '<div class="empty">Tap ☆ on any stock to save it here.</div>'}</div>`;
+  ${window.paperCardHTML ? paperCardHTML() : ''}
+  ${mkt === 'IN' && window.ipoCardHTML && !ipoToday() ? ipoCardHTML() : ''}
+  </details>`;
   v.querySelectorAll('.itile').forEach(b => b.onclick = () => openDetail(b.dataset.sym));
   bindRows(v); $('#goScan').onclick = () => { go('scan'); runScan(); };
   v.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { S.scanFilter = b.dataset.q; S.scanFilters = [b.dataset.q]; go('scan'); if (!S.scan[S.mkt]) runScan(); });
   v.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { S.homeMv = b.dataset.mv; v.querySelectorAll('[data-mv]').forEach(x => x.classList.toggle('on', x === b)); $('#movers').innerHTML = moversHTML(S.scan[S.mkt], S.homeMv); bindRows($('#movers')); });
   const rg = S.regime[mkt]; if (rg) { const el = $('#regime'); if (el) el.innerHTML = regimeHTML(rg.v); } else regime(mkt).then(x => { const el = $('#regime'); if (el) el.innerHTML = regimeHTML(x); });
+  { const hm = $('#hmore'); if (hm) hm.ontoggle = () => store.set('homeMore', hm.open); }
   setupSearch(); const mb = $('#msBan'); if (mb) mb.onclick = () => $('#gear').click();
   m.idx().forEach(async x => {
     try {

@@ -48,7 +48,7 @@ html[data-theme="light"]{
 
 /* ---------- base ---------- */
 html,body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+body{padding-bottom:calc(var(--navH,74px) + 14px)}
 main{padding:12px 14px}
 b,strong{font-weight:650}
 a{color:var(--accent)}
@@ -360,3 +360,14 @@ h3 a,h3 .help{padding:9px 13px;margin:-9px 0}
 .ai-l b{min-width:0}
 .dh .btn.sm{align-self:flex-start;min-width:44px}
 .dh .t .f{line-height:1.35;margin-top:2px}
+
+/* ===== system bars + 6-tab bottom bar (loaded last) =====
+   --sat/--sab: how much of the app the Android status/navigation bars really cover (set by MainActivity; env() for browsers).
+   --navH: the tab bar's measured height (larger with big system fonts) → page padding, so nothing hides behind it. */
+.nav{padding:4px 2px max(env(safe-area-inset-bottom),var(--sab,0px))}
+.top{padding-top:calc(8px + max(env(safe-area-inset-top),var(--sat,0px)))}
+body{padding-bottom:calc(var(--navH,74px) + 14px)}
+.nav button{min-height:58px;padding:6px 0 7px;font-size:11px;letter-spacing:0;white-space:nowrap;min-width:0}
+.nav button b{width:46px}
+@media (max-width:380px){.nav button{font-size:10.5px}.nav button b{width:40px;font-size:17px}}
+@media (max-width:350px){.nav button{font-size:9.5px}}

@@ -37,7 +37,7 @@ const nameOf = (sym, mkt = S.mkt) => {
 const foLot = (sym, mkt = S.mkt) => mkt === 'US' ? 100 : ((S.fo || {})[sym] || {}).lot || (S.nse.fo || {})[sym] || (S.nse.idx || {})[sym] || null;
 const isFno = sym => !!(S.fo || {})[sym] || !!(S.nse.fo || {})[sym] || window.IDX_IN.some(x => x[0] === sym);
 
-function tagsOf(r) {
+function tagsOf(r, max = 3) { // declutter: at most `max` tags per row (3 in lists, 2 on Home)
   const t = [];
   (r.cross || []).slice(0, 1).forEach(c => t.push(`<span class="tag ${c.dir > 0 ? 'p' : 'n'}">${esc(c.name.split(' ')[0])} ${c.days ? '~' + Math.max(1, Math.round(c.days)) + 'd' : 'crossed'}</span>`));
   (r.chartPats || []).slice(0, 1).forEach(p => t.push(`<span class="tag ${p.b > 0 ? 'p' : p.b < 0 ? 'n' : ''}">📐 ${esc(p.n)}</span>`));
@@ -48,7 +48,7 @@ function tagsOf(r) {
   const rsv = relStr(r); if (rsv != null && Math.abs(rsv) >= 10) t.push(`<span class="tag ${rsv > 0 ? 'p' : 'n'}">RS ${rsv > 0 ? '+' : ''}${rsv.toFixed(0)}%</span>`);
   if (r.news && r.news.n && Math.abs(r.news.s) >= 0.15) t.push(`<span class="tag ${r.news.s > 0 ? 'p' : 'n'}">📰 ${r.news.s > 0 ? 'Positive' : 'Negative'} news</span>`);
   const seen = new Set(), u = t.filter(x => { const k = x.replace(/<[^>]+>|📐 /g, '').trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-  return u.length ? `<div>${u.join('')}</div>` : '';
+  return u.length ? `<div>${u.slice(0, max).join('')}</div>` : '';
 }
 
 // ---------- data (Yahoo Finance; works in the Android app via native HTTP) ----------
@@ -120,6 +120,7 @@ function render() {
   clearInterval(S.timer); S.timer = null;
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.m === S.mkt));
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  if (window.measureNav) measureNav();
   $('#navFno').style.display = ''; $('#navFno').lastChild.textContent = S.mkt === 'US' ? 'Options' : 'F&O'; updBell();
   setLive(); window.scrollTo(0, 0);
   try {
@@ -250,6 +251,8 @@ const HZ = ['intraday', 'swing', 'short', 'medium', 'long'], HZL = { intraday: '
 // Overall lists show the overall rating; a horizon list (Swing, Intraday…) shows only stocks rated BUY on that
 // horizon, ranked by that horizon's rating, high → low. The stock page opens on the same horizon with the same number.
 function convCtx(mkt = S.mkt) { const D = S.idxD[mkt], r = S.regime[mkt]; return { regime: r ? r.v : undefined, niftyAbove200: D && Engine.above200 ? Engine.above200(D, formingBar(D, mkt)) : undefined }; }
+// bullish lists never show a stock the stock page would call SELL: overall rating ≥ 50 and the swing rating not in the SELL zone (≤ 42)
+function notBearish(r, mkt = S.mkt) { const R = rateRow(r, mkt), Sw = hzRate(r, 'swing', mkt); return !!R && R.rating >= 50 && !/SELL|AVOID|EXIT/.test(R.action || '') && (!Sw || Sw.rating > 42); }
 function rated(rows, f, mkt = S.mkt) {
   const out = [], minT = S.minTurnover[mkt] || 0;
   for (const r of rows) {
@@ -277,13 +280,16 @@ function rated(rows, f, mkt = S.mkt) {
       out.push({ r, rating: best.Rh.rating, label: (cand ? '🧪 ' : '🎯 ') + HZL[best.hz], R: best.Rh, sub, hz: best.hz, conv: c }); continue;
     }
     if (f === 'candle') { // 🕯 a candlestick pattern with a proven next-day/5-day edge on the last completed candle (long side only)
-      const c = (r.candles || []).find(x => x.edge && x.b > 0 && x.entry); if (!c) continue;
+      const c = (r.candles || []).find(x => x.edge && x.b > 0 && x.entry); if (!c || !notBearish(r, mkt)) continue;
       const Rh = hzRate(r, 'swing', mkt), pc = x => Math.round(Math.abs(x) <= 1 ? x * 100 : x) + '%';
       out.push({ r, rating: Rh ? Rh.rating : (rateRow(r, mkt) || {}).rating || 50, label: '🕯 ' + (c.hold === 1 ? '1 DAY' : c.hold + ' DAYS'), sub: `${c.n} · won ${pc(c.win)} in tests, avg ${c.avg > 0 ? '+' : ''}${(+c.avg).toFixed(2)}% · buy ${c.entryAt === 'nextOpen' ? 'next open' : 'at close'} ${fmt(c.entry)} · SL ${c.stop ? fmt(c.stop) : '–'} · T ${c.target ? fmt(c.target) : '–'}`, hz: 'swing', candle: c }); continue;
     }
     if (f === 'btst') { // Tomorrow: set up for a gain next session (judged on today's candle; final after ~3 PM)
       const t = r.btst; if (!t || t.score < 65) continue;
-      out.push({ r, rating: t.score, label: 'TMRW', sub: `${(t.why[0] || '').replace(/^[+-]\d+ /, '')} · SL ${fmt(t.stop)} · T ${fmt(t.t1)}`, hz: 'overall', btst: t }); continue;
+      // a strong close alone is not enough: the stock's own trend must agree (no SELL-rated names, nothing below its 50-day average)
+      if (!notBearish(r, mkt) || (r.e50 && r.price && r.price < r.e50)) continue;
+      const Sw = hzRate(r, 'swing', mkt);
+      out.push({ r, rating: t.score, label: 'TMRW', sub: `${(t.why[0] || '').replace(/^[+-]\d+ /, '')}${Sw ? ' · swing ' + Sw.rating : ''} · SL ${fmt(t.stop)} · T ${fmt(t.t1)}`, hz: 'overall', btst: t }); continue;
     }
     const R = rateRow(r, mkt); if (!R) continue;
     const proven = x => { const e = Engine.setupEdge(x.n); return e ? e.edge : true; };
@@ -294,8 +300,9 @@ function rated(rows, f, mkt = S.mkt) {
     const K = r.risk, RL = K ? Engine.riskLabel(K) : null;
     // breakout lists: only stocks outperforming — risk-adjusted (alpha) when available, else 3-month relative strength
     if ((f === 'breakout' || f === 'near') && (K ? K.alpha < 0 : rsv != null && rsv < 0)) continue;
-    const cp = (r.chartPats || []).filter(proven)[0];
-    const ok = f === 'top' ? true : f === 'patterns' ? !!cp : f === 'leaders' ? !!(RL && RL.leader) && R.rating >= 50 : f === 'breakout' ? !!brk && R.rating >= 50 : f === 'near' ? !!pre : f === 'setups' ? bull.length > 0 : f === 'cross' ? (r.cross || []).some(c => c.dir > 0)
+    const cp = (r.chartPats || []).filter(p => proven(p) && p.b > 0)[0]; // bullish patterns only in this (buy-side) list
+    const nb = ['patterns', 'near', 'setups', 'cross', 'leaders', 'breakout'].includes(f) ? notBearish(r, mkt) : true;
+    const ok = !nb ? false : f === 'top' ? true : f === 'patterns' ? !!cp : f === 'leaders' ? !!(RL && RL.leader) && R.rating >= 50 : f === 'breakout' ? !!brk && R.rating >= 50 : f === 'near' ? !!pre : f === 'setups' ? bull.length > 0 : f === 'cross' ? (r.cross || []).some(c => c.dir > 0)
       : f === 'news' ? n && Math.abs(n.s) >= 0.15 : f === 'sell' ? R.rating <= 42 : true;
     if (!ok) continue;
     const sub = f === 'patterns' ? `${cp.b > 0 ? '▲' : cp.b < 0 ? '▼' : '◆'} ${cp.n} · ${cp.status} · target ${fmt(cp.target)}` : f === 'leaders' ? `α ${K.alpha > 0 ? '+' : ''}${K.alpha.toFixed(0)}%/yr · β ${K.beta.toFixed(2)} · Sortino ${K.sortino.toFixed(1)}` : f === 'breakout' ? `${brk.n.replace(/^SMC: /, 'SMC ')}${rsv != null ? ` · RS +${rsv.toFixed(0)}% vs index` : ''}` : f === 'near' ? `${pre.n.replace(' (coiling under resistance)', '').replace(' (volatility contraction) forming', ' forming')} · quality ${pre.q}${rsv != null ? ` · RS +${rsv.toFixed(0)}%` : ''}` : f === 'setups' ? `${bull[0].n.replace(/^SMC: /, 'SMC ')} · quality ${bull[0].q}` : f === 'news' ? (n.top || '') : '';
@@ -1025,6 +1032,9 @@ window.App = { ySym, chart, fmt, marketOpen };
 
 // ---------- boot ----------
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.mkt = b.dataset.m; store.set('mkt', S.mkt); if (['detail', 'broker'].includes(S.tab)) { S.stack = []; S.tab = 'home'; } render(); });
+// body padding = the tab bar's real height (bigger with large system fonts / gesture-bar insets) → nothing hides behind it
+window.measureNav = () => { const nav = document.querySelector('.nav'); if (nav && nav.offsetHeight) document.documentElement.style.setProperty('--navH', nav.offsetHeight + 'px'); };
+(() => { const nav = document.querySelector('.nav'); if (!nav) return; measureNav(); try { new ResizeObserver(() => measureNav()).observe(nav, { box: 'border-box' }); } catch (e) {} addEventListener('resize', measureNav); document.fonts && document.fonts.ready.then(measureNav); })();
 document.querySelectorAll('.nav button').forEach(b => b.onclick = () => { if (b.dataset.t === 'desk') { location.href = 'desk.html'; return; } S.stack = []; S.tab = b.dataset.t; render(); });
 $('#gear').onclick = () => go('settings');
 $('#bell').onclick = () => go('alerts');

@@ -131,3 +131,12 @@
 .pnl-g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
 .pnl-g .l{font-size:10.5px;color:var(--mu);line-height:1.2}
 .pnl-g .v{font:700 18px/1.3 var(--mono,ui-monospace,monospace)}
+/* folded deep-dive sections (stock page) + "More today" (home) */
+details.dsec,details.hmore{margin:10px 0}
+details.dsec>summary,details.hmore>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font:600 15px/1.3 inherit;padding:12px 14px;border:1px solid var(--ln);border-radius:14px;background:var(--pn)}
+details.dsec>summary::-webkit-details-marker,details.hmore>summary::-webkit-details-marker{display:none}
+details.dsec>summary::after,details.hmore>summary::after{content:'▾';margin-left:auto;color:var(--mu);transition:transform .15s}
+details[open].dsec>summary::after,details[open].hmore>summary::after{transform:rotate(180deg)}
+details[open].dsec>summary,details[open].hmore>summary{margin-bottom:8px}
+details.dsec>summary .note,details.hmore>summary .note{font-weight:400;font-size:12px}
+details.hmore>summary{flex-wrap:wrap}

@@ -44,7 +44,7 @@
     const sells = R.filter(liquid).filter(x => x.R.rating <= 35).sort((a, b) => a.R.rating - b.R.rating).slice(0, 10).map(pick);
     const edge = new Set(Object.entries(En.SETUP_STATS).filter(([, a]) => a[3]).map(([k]) => k));
     const setups = R.filter(liquid).filter(x => (x.r.setups || []).some(s => s.b > 0 && s.q >= 70 && edge.has(s.n))).sort((a, b) => b.R.rating - a.R.rating).slice(0, 12).map(pick);
-    const tomorrow = hm >= '14:30' || hm < '09:15' ? rows.filter(r => r.btst && r.btst.score >= 70 && (r.turnover || 0) >= 5e7).sort((a, b) => b.btst.score - a.btst.score).slice(0, 15)
+    const tomorrow = hm >= '14:30' || hm < '09:15' ? rows.filter(r => r.btst && r.btst.score >= 70 && (r.turnover || 0) >= 5e7 && (r.overall == null || r.overall >= 50) && !(r.horizons && r.horizons.swing && r.horizons.swing.score <= 42) && !(r.e50 && r.price < r.e50)).sort((a, b) => b.btst.score - a.btst.score).slice(0, 15)
       .map(r => ({ sym: r.sym, score: r.btst.score, price: +r.price.toFixed(2), chg: +(r.chg || 0).toFixed(2), stop: r.btst.stop, t1: r.btst.t1, why: r.btst.why.slice(0, 3) })) : null;
     const lastDay = o.lastDay;
     const fresh = rows.filter(r => r.lastDay === lastDay || r.closeDay === lastDay), up = fresh.filter(r => r.chg > 0).length, dn = fresh.filter(r => r.chg < 0).length;

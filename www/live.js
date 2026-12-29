@@ -91,7 +91,7 @@ const Live = (() => {
     const cand = [...new Set([...byT, ...byS].map(r => r.sym))];
     const Q = await msQuotes(cand, mkt);
     await pool(cand, 6, async s => { try { const q = await dailyQuick(s, mkt, Q); if (!q.err) upsertRow(mkt, Object.assign({ sym: s, at: Date.now() }, q)); } catch (e) {} });
-    const top = S.scan[mkt].rows.filter(r => r.btst && r.btst.score >= 70 && liquid(r)).sort((a, b) => b.btst.score - a.btst.score).slice(0, 5);
+    const top = rated(S.scan[mkt].rows, 'btst', mkt).filter(x => x.rating >= 70 && liquid(x.r)).slice(0, 5).map(x => x.r); // same gate as the Tomorrow list (no SELL-rated names)
     if (window.Alerts && Alerts.add) { Alerts.add({ sym: top[0] ? top[0].sym : 'NIFTY', mkt, kind: 'btst', title: top.length ? `🌙 Tomorrow picks: ${top.map(r => r.sym + ' ' + r.btst.score).join(', ')}` : '🌙 No strong Tomorrow picks today', body: top.length ? `Buy 3:15–3:25 PM; sell in the first 15 min after tomorrow's open (that's where the edge has been${window.Engine && Engine.MODEL && Engine.MODEL.btst && Engine.MODEL.btst.exit && Engine.MODEL.btst.exit.edge === false ? ', but after costs it was slightly negative in testing — watchlist only' : ''}). ${top[0].sym}: SL ${fmt(top[0].btst.stop)}.` : 'Nothing closing strong enough with volume. Skipping is a valid call.' }); Alerts.flush && Alerts.flush(); window.updBell && updBell(); }
     if (S.tab === 'scan' && scanFs().includes('btst')) drawScan();
   }
