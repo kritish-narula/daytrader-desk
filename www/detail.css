@@ -128,3 +128,6 @@
 .alg{grid-template-columns:minmax(0,1fr) minmax(60px,1fr) 42px 52px}
 .alg-t{table-layout:fixed}.alg-t th:first-child,.alg-t td:first-child{width:44%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alg-t td,.alg-t th{padding:5px 3px}
+.pnl-g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center}
+.pnl-g .l{font-size:10.5px;color:var(--mu);line-height:1.2}
+.pnl-g .v{font:700 18px/1.3 var(--mono,ui-monospace,monospace)}

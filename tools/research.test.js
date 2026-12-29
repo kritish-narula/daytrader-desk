@@ -188,6 +188,10 @@ t('research.js end-to-end on stub data: STABILITY section, parity at bar n and n
     assert(a.horizons[hz].agree.of === Object.keys(al).length);
   }
   for (const hz of ['swing', 'short', 'medium', 'long']) assert.strictEqual(!!m.ens[hz].lin, !(m.lin || {})[hz], hz + ': ens.lin (algorithm B) only where the app has no lin');
+  // round 5: new algorithms in the league, vetoes section, delivery switch, combination methods
+  assert(/^==================== VETOES/m.test(rep) && m.research.vetoes && ['swing', 'short', 'medium', 'long'].every(hz => Array.isArray(m.research.vetoes[hz].on)), 'vetoes');
+  assert(/Delivery % \(NSE bhavcopy/.test(rep) && /inner cross-fit IC by method/.test(rep) && /league \(worst-fold top decile/.test(rep), 'delivery line, methods, league');
+  for (const a of ['I', 'J', 'L', 'M', 'N', 'O', 'P', 'Q']) assert(m.research.algos.swing.perAlgo[a], 'league has ' + a);
   E.setModel({ v: 1, w: {}, calib: {} }); fs.rmSync(dir, { recursive: true, force: true });
 });
 console.log(`\n${pass} checks passed`);

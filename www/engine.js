@@ -509,6 +509,17 @@
   for (const [k, lbl] of [['xs.mom3R', '3m momentum rank in the universe'], ['xs.mom6R', '6m momentum rank in the universe'], ['xs.rs3R', 'RS vs Nifty 3m rank in the universe'],
     ['xs.secMom3', 'Sector 3m momentum (average)'], ['xs.secMom3R', 'Sector 3m momentum rank'], ['xs.breadth50', 'Breadth: % of universe above 50 EMA']])
     feat(k, 'xs', lbl, X => X.xs && ok(X.xs[k]) ? X.xs[k] : NaN);
+  // delivery % (NSE sec_bhavdata_full DELIV_PER; LDB series 'DELIV:<SYM>' with c = delivery %) — scope 'dlv': research only offers these
+  // to the models once enough history has accumulated (tools/research.js DLV_MIN_MONTHS); X.dv = E.alignSeries(D, DELIV) (NaN = no data that day)
+  feat('dlvP', 'dlv', 'Delivery % (today)', X => X.dv ? X.dv[X.i] : NaN);
+  feat('dlvR', 'dlv', 'Delivery % vs its 20-day average', X => { if (!X.dv || X.i < 20 || !ok(X.dv[X.i])) return NaN; let s = 0, n = 0; for (let j = X.i - 20; j < X.i; j++) if (ok(X.dv[j])) { s += X.dv[j]; n++; } return n >= 10 && s > 0 ? X.dv[X.i] / (s / n) : NaN; });
+  feat('dlv5', 'dlv', 'Delivery %, 5-day average', X => { if (!X.dv || X.i < 5) return NaN; let s = 0, n = 0; for (let j = X.i - 4; j <= X.i; j++) if (ok(X.dv[j])) { s += X.dv[j]; n++; } return n >= 3 ? s / n : NaN; });
+  // any daily series S {t, c} aligned to D by IST date, no carry-forward (missing day → NaN)
+  E.alignSeries = function (D, S) {
+    if (!S || !S.c || !S.t) return null;
+    const mp = new Map(); for (let j = 0; j < S.c.length; j++) mp.set(String(dayKey(S, j)), S.c[j]);
+    return Array.from(D.t, (_, j) => { const x = mp.get(String(dayKey(D, j))); return ok(x) ? x : NaN; });
+  };
   // Nifty (or any index) daily bars aligned to D's bars by IST date; e200 for the regime feature
   const dayKey = (D, j) => D.day && D.day[j] ? D.day[j] : Math.floor((D.t[j] + 19800) / 86400);
   E.alignMarket = function (D, M) {
@@ -520,7 +531,7 @@
   };
   // feature vector at bar i. ctx: {fv: {factorKey: value}, m: alignMarket(...) | null, xs: {...} | null}
   E.features = function (I, i, ctx = {}) {
-    const c = I.D.c[i], X = { D: I.D, I, i, c, A: atrAt(I, i, c), m: ctx.m || null, xs: ctx.xs || null }, F = {};
+    const c = I.D.c[i], X = { D: I.D, I, i, c, A: atrAt(I, i, c), m: ctx.m || null, xs: ctx.xs || null, dv: ctx.dv || null }, F = {};
     for (const q of E.FEATS) { let x; try { x = q.f(X); } catch (e) { x = NaN; } F[q.k] = ok(x) ? x : NaN; }
     for (const [k, x] of Object.entries(ctx.fv || {})) F['f.' + k] = ok(x) ? x : 0;
     return F;
@@ -531,7 +542,7 @@
   E.featuresAt = function (I, j, ctx = {}) {
     const fv = {}, rule = {};
     for (const hz of ctx.hz || LIN_HZ) { const f = factors(I, j, hz, {}); for (const x of f) if (x[4]) fv[x[4]] = x[1]; rule[hz] = toScore(combine(f)); }
-    return { F: E.features(I, j, { fv, m: ctx.m || null }), rule };
+    return { F: E.features(I, j, { fv, m: ctx.m || null, dv: ctx.dv || null }), rule };
   };
   // score smoothing (model.json lin[hz].smooth = k): the learned score averages the model's raw output over the last k completed
   // bars. Absent / 1 = single bar (the original behaviour). F may be one feature object or frames [F(i), F(i-1), …].
@@ -592,15 +603,27 @@
   // stability), mapped by ens[hz].cal[a] (research: quantiles of the native mean → the same quantiles of the current app score, so
   // "≥ BUY cut" selects the same share of stocks for every algorithm). Without a research model the native mean is shown and the BUY
   // cut is 58. Missing history → the algorithm is left out (agree.of counts only the algorithms that could score).
-  E.ALGOS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-  E.ALGO_NAT = ['D', 'E', 'F', 'G', 'H'];
-  E.ALGO_LBL = { A: 'Rule engine', B: 'Ridge model', C: 'Boosted trees', D: 'Time-series momentum', E: 'Pullback in uptrend', F: 'Trend template', G: 'Low-vol quality trend', H: 'Accumulation' };
+  // Round 5 (29 Dec 2026) adds I–Q. Per-stock natives (smoothed over k bars like D–H): J residual momentum vs Nifty, L volatility squeeze →
+  // breakout, M short-term reversal in liquid uptrends, N frog-in-the-pan momentum, O lottery / illiquidity filter (J and M need Nifty bars;
+  // without them they are not scored). CROSS-SECTIONAL (E.ALGO_XS): I 52-week-high nearness rank, K industry-group momentum rank,
+  // P RS rating 1–99 (MarketSmith style), Q volatility-adjusted 6m/12m momentum (NSE Momentum-index style) — computed by E.xsSnapshot from
+  // the per-stock raw inputs E.XS_RAW of the whole universe at the last k bars; the local scan stores the snapshot per symbol in its row
+  // (row.xs = {I, K, P, Q}) and the stock page passes THAT saved snapshot (opts.xs), so list = page by construction.
+  // Order of E.ALGOS is append-only (list rows pack scores by index; old app versions read the first 8).
+  E.ALGOS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+  E.ALGO_NAT = ['D', 'E', 'F', 'G', 'H', 'J', 'L', 'M', 'N', 'O'];
+  E.ALGO_XS = ['I', 'K', 'P', 'Q'];
+  E.XS_RAW = ['hi52r', 'r6', 'rsw', 'mr6', 'mr12']; // per-stock raw inputs of the cross-sectional algorithms (also returned by E.algoNative)
+  E.ALGO_REC = E.ALGO_NAT.concat(E.XS_RAW); // what research records per bar (natives + raw cross-sectional inputs)
+  E.ALGO_LBL = { A: 'Rule engine', B: 'Ridge model', C: 'Boosted trees', D: 'Time-series momentum', E: 'Pullback in uptrend', F: 'Trend template', G: 'Low-vol quality trend', H: 'Accumulation',
+    I: '52-week-high nearness', J: 'Residual momentum', K: 'Industry group rank', L: 'Squeeze breakout', M: 'Liquid-uptrend reversal', N: 'Frog-in-the-pan momentum', O: 'Lottery / illiquidity filter', P: 'RS rating', Q: 'Vol-adjusted momentum' };
   E.ALGO_K = 5; // default smoothing (bars) of the native scores when model.json has no ens section
   const lret = (C, j) => { const a = C[j - 1], b = C[j]; return ok(a) && ok(b) && a > 0 && b > 0 ? clamp(Math.log(b / a), -0.2, 0.2) : 0; }; // clipped log return (splits / bad ticks)
   const tanh = x => { const e = Math.exp(2 * clamp(x, -20, 20)); return (e - 1) / (e + 1); };
   // native values of D–H at bar i (only bars ≤ i). NaN = not enough history.
-  E.algoNative = function (I, i) {
-    const D = I.D, C = D.c, c = C[i], out = { D: NaN, E: NaN, F: NaN, G: NaN, H: NaN };
+  E.algoNative = function (I, i, ctx) {
+    const D = I.D, C = D.c, c = C[i], out = { D: NaN, E: NaN, F: NaN, G: NaN, H: NaN, J: NaN, L: NaN, M: NaN, N: NaN, O: NaN, hi52r: NaN, r6: NaN, rsw: NaN, mr6: NaN, mr12: NaN };
+    const MK = ctx && ctx.m && ctx.m.c ? ctx.m.c : null; // Nifty closes aligned to D (E.alignMarket), or null
     if (!ok(c) || c <= 0 || i < 60) return out;
     const A = atrAt(I, i, c), e20 = I.e20[i], e50 = I.e50[i], e150 = I.e150[i], e200 = I.e200[i], V = j => { const v = D.v[j]; return ok(v) && v > 0 ? v : 0; };
     // D · time-series momentum: annualised 12-1 and 6-1 month log returns (clipped daily returns) ÷ annualised 6-month volatility
@@ -663,8 +686,124 @@
       }
       if (v20 > 0 && v50 > 0) out.H = 50 + 50 * (0.4 * clamp(mv / v20 / 0.25) + 0.35 * clamp(ud / v50 / 0.3) + 0.25 * clamp((acc - dis) / 6));
     }
+    algoNative2(I, i, c, A, MK, out);
     return out;
   };
+  // ---- I–Q natives + raw cross-sectional inputs (only bars ≤ i) ----
+  function algoNative2(I, i, c, A, MK, out) {
+    const D = I.D, C = D.c, V = j => { const v = D.v[j]; return ok(v) && v > 0 ? v : 0; };
+    const mret = j => { const a = MK[j - 1], b = MK[j]; return ok(a) && ok(b) && a > 0 && b > 0 ? clamp(Math.log(b / a), -0.2, 0.2) : 0; };
+    algoNative2Raw(I, i, c, out); // raw inputs of the cross-sectional algorithms (I: close / 52w high · K: 6m return · P: IBD weighted 12m · Q: NSE vol-adjusted 6m/12m)
+    // J · residual momentum (Blitz–Huij–Martens): OLS of the stock's daily log returns on Nifty's over the last 252 bars; residuals summed over
+    //     bars i−251 … i−21 (12-1 months) ÷ (sd of those residuals · √n) → t-like z; score = 50 + 50·tanh(z / 2). Needs Nifty bars.
+    if (MK && i >= 252) {
+      let sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0; for (let j = i - 251; j <= i; j++) { const x = mret(j), y = lret(C, j); sx += x; sy += y; sxx += x * x; sxy += x * y; n++; }
+      const vx = sxx - sx * sx / n, b = vx > 1e-12 ? (sxy - sx * sy / n) / vx : 1, a = (sy - b * sx) / n;
+      let es = 0, e2 = 0, m = 0; for (let j = i - 251; j <= i - 21; j++) { const e = lret(C, j) - a - b * mret(j); es += e; e2 += e * e; m++; }
+      const sd = Math.sqrt(Math.max(0, (e2 - es * es / m) / (m - 1)));
+      if (sd > 1e-9) out.J = 50 + 50 * tanh(es / (sd * Math.sqrt(m)) / 2);
+    }
+    // L · volatility squeeze → breakout (Bollinger 20/2 inside Keltner 20/1.5 ATR = squeeze). sqN = share of the last 20 bars in a squeeze,
+    //     rel = squeeze on one of the 5 previous bars but not today (released), mom = clamp((close − SMA20)/(1.5 ATR)), brk = close above the
+    //     prior 20-day high → 1, else 0.5·closeness within 2 ATR. Up (mom ≥ 0): s = 0.3·min(1, 2·sqN) + 0.2·rel + 0.3·brk + 0.2·mom;
+    //     down: s = 0.6·mom. Close below the 50 EMA halves a positive s. score = 50 + 50·clamp(s).
+    if (i >= 60) {
+      const sq = j => { let m = 0; for (let q = j - 19; q <= j; q++) m += C[q]; m /= 20; let v = 0; for (let q = j - 19; q <= j; q++) v += (C[q] - m) * (C[q] - m); const at = I.atr[j]; return ok(at) && at > 0 && 4 * Math.sqrt(v / 20) < 3 * at ? 1 : 0; };
+      let nS = 0, prevS = 0; for (let j = i - 19; j <= i; j++) { const z = sq(j); nS += z; if (j >= i - 5 && j < i && z) prevS = 1; }
+      let m20 = 0; for (let q = i - 19; q <= i; q++) m20 += C[q]; m20 /= 20;
+      const rel = prevS && !sq(i) ? 1 : 0, mom = clamp((c - m20) / (1.5 * A)), h20 = maxIn(D.h, i - 20, i - 1), brk = c > h20 ? 1 : 0.5 * clamp(1 - (h20 - c) / (2 * A), 0, 1);
+      let s = mom >= 0 ? 0.3 * Math.min(1, 2 * nS / 20) + 0.2 * rel + 0.3 * brk + 0.2 * mom : 0.6 * mom; if (s > 0 && c < I.e50[i]) s /= 2;
+      out.L = 50 + 50 * clamp(s);
+    }
+    // M · short-term reversal in liquid uptrends: x = (5-day log return − Nifty's) ÷ (ATR% · √5) (market-adjusted weekly move in daily
+    //     ATR units); uptrend = close > 200 EMA and 50 > 200 EMA; liquidity lq = clamp((log10 ₹ turnover 20d − 7.5)/1.5, 0, 1).
+    //     s = up ? (0.2 + 0.8·clamp(−x/2))·(0.5 + 0.5·lq) : −0.4 + 0.2·clamp(−x/2); score = 50 + 50·clamp(s). Needs Nifty bars and volume.
+    if (MK && i >= 200 && ok(MK[i]) && ok(MK[i - 5]) && MK[i - 5] > 0) {
+      let tv = 0; for (let j = i - 19; j <= i; j++) tv += C[j] * V(j); tv /= 20;
+      if (tv > 0) {
+        const x = (Math.log(c / C[i - 5]) - Math.log(MK[i] / MK[i - 5])) / (A / c * Math.sqrt(5)), up = c > I.e200[i] && I.e50[i] > I.e200[i], lq = clamp((Math.log10(tv) - 7.5) / 1.5, 0, 1);
+        if (ok(x)) out.M = 50 + 50 * clamp(up ? (0.2 + 0.8 * clamp(-x / 2)) * (0.5 + 0.5 * lq) : -0.4 + 0.2 * clamp(-x / 2));
+      }
+    }
+    // N · frog-in-the-pan (Da–Gurun–Warachka): PRET = Σ clipped daily log returns over bars i−251 … i−21; ID = sign(PRET)·(%neg − %pos days)
+    //     in that window; continuous moves (low ID) persist. s = tanh(PRET / 0.35)·(1 − 3·ID); score = 50 + 50·clamp(s).
+    if (i >= 252) {
+      let pr = 0, np = 0, nn = 0, m = 0; for (let j = i - 251; j <= i - 21; j++) { const r = lret(C, j); pr += r; if (r > 0) np++; else if (r < 0) nn++; m++; }
+      const id = Math.sign(pr) * (nn - np) / m; out.N = 50 + 50 * clamp(tanh(pr / 0.35) * (1 - 3 * id));
+    }
+    // O · lottery / illiquidity filter (Bali–Cakici–Whitelaw MAX + Amihud): max5 = mean of the 5 largest daily % gains in 21 bars;
+    //     Amihud = mean |daily return| ÷ ₹ turnover over 63 bars, lq = clamp((−log10 Amihud − 7)/4, 0, 1).
+    //     s = 0.6·(−clamp((max5 − 2.5)/2.5)) + 0.4·(2·lq − 1); score = 50 + 50·clamp(s). No volume → not scored.
+    if (i >= 64) {
+      const g = []; for (let j = i - 20; j <= i; j++) if (C[j - 1] > 0) g.push((C[j] / C[j - 1] - 1) * 100); g.sort((a, b) => b - a);
+      let am = 0, na = 0; for (let j = i - 62; j <= i; j++) { const tv = C[j] * V(j); if (tv > 0 && C[j - 1] > 0) { am += Math.abs(C[j] / C[j - 1] - 1) / tv; na++; } }
+      if (g.length >= 5 && na >= 40) {
+        const mx = (g[0] + g[1] + g[2] + g[3] + g[4]) / 5, lq = am > 0 ? clamp((-Math.log10(am / na) - 7) / 4, 0, 1) : 1;
+        out.O = 50 + 50 * clamp(0.6 * -clamp((mx - 2.5) / 2.5) + 0.4 * (2 * lq - 1));
+      }
+    }
+  }
+  // per-stock raw inputs of the cross-sectional algorithms at the last k COMPLETED bars (live: today's forming bar dropped, like E.analyze):
+  // [{hi52r, r6, rsw, mr6, mr12} at bar n, n−1, …]. Pass 1 of a scan: collect these for every stock, then E.xsSnapshot.
+  E.xsRaws = function (D, k = E.ALGO_K, live) {
+    if (!D || !D.c || D.c.length < 61) return [];
+    if (live && D.c.length > 61) D = Object.fromEntries(Object.entries(D).map(([q, v]) => [q, Array.isArray(v) ? v.slice(0, -1) : v]));
+    const I = { D, atr: atr(D.h, D.l, D.c), e50: ema(D.c, 50), e200: ema(D.c, 200) }, n = D.c.length - 1, out = [];
+    for (let t = 0; t < k && n - t >= 60; t++) { const o = xsRawAt(I, n - t); out.push(o); }
+    return out;
+  };
+  function xsRawAt(I, i) { const o = { hi52r: NaN, r6: NaN, rsw: NaN, mr6: NaN, mr12: NaN }; const c = I.D.c[i]; if (!ok(c) || c <= 0) return o; algoNative2Raw(I, i, c, o); return o; }
+  function algoNative2Raw(I, i, c, o) { // the raw-input part of algoNative2 only (same expressions)
+    const D = I.D, C = D.c;
+    if (i >= 251) { const hh = maxIn(D.h, i - 251, i); if (hh > 0) o.hi52r = c / hh; }
+    if (i >= 126 && C[i - 126] > 0) o.r6 = c / C[i - 126] - 1;
+    if (i >= 252) {
+      const q = k => C[i - 63 * (k + 1)] > 0 ? C[i - 63 * k] / C[i - 63 * (k + 1)] - 1 : NaN, v = 0.4 * q(0) + 0.2 * q(1) + 0.2 * q(2) + 0.2 * q(3); if (ok(v)) o.rsw = v;
+      let s = 0, s2 = 0, l6 = 0; for (let j = i - 251; j <= i; j++) { const r = lret(C, j); s += r; s2 += r * r; if (j > i - 126) l6 += r; }
+      const sg = Math.max(0.08, Math.sqrt(Math.max(0, (s2 - s * s / 252) / 251)) * Math.sqrt(252)); o.mr6 = l6 / sg; o.mr12 = s / sg;
+    }
+  }
+  // industry group of a symbol: first group of data/industry_map.json (LDB doc 'industry_map') listing it, else 'sec:' + sector, else ''
+  E.industryIndex = function (imap) { const m = new Map(); for (const [k, g] of Object.entries(imap || {})) if (g && Array.isArray(g.symbols)) for (const s of g.symbols) if (!m.has(s)) m.set(s, k); return m; };
+  E.industryOf = (sym, idxMap, sector) => { const s = String(sym).replace(/\.(NS|BO)$/, ''); return (idxMap && idxMap.get(s)) || (sector ? 'sec:' + sector : ''); };
+  // percentile of x among sorted reference values R: 100·(#below + ½·#equal)/n
+  function pctOf(R, x) { let a = 0, b = R.length; while (a < b) { const m = (a + b) >> 1; if (R[m] < x) a = m + 1; else b = m; } let e = a; while (e < R.length && R[e] === x) e++; return 100 * (a + 0.5 * (e - a)) / R.length; }
+  E.XS_MIN_REF = 10; E.XS_MIN_GRP = 3;
+  // cross-sectional snapshot. items = [{sym, grp (E.industryOf), ref (true = member of the reference universe, Nifty 500), raws: E.xsRaws(...)}];
+  // k = bars averaged (ens.k). Per lag t: I = percentile of hi52r among the reference stocks; P = percentile of rsw (RS rating, 0–100 → the
+  // app shows max(1, min(99, round(P)))); Q = mean of the winsorised (±3) cross-sectional z-scores of mr6 and mr12, as a percentile; K = the
+  // stock's group mean r6 (groups with ≥ 3 reference members) as a percentile among the reference stocks' group values. Output per sym:
+  // {I, K, P, Q} = mean over lags where the value exists (lag 0 must exist), rounded to 0.01. Same function in research and on the phone.
+  E.xsSnapshot = function (items, k = E.ALGO_K) {
+    const out = {}; for (const it of items) out[it.sym] = { acc: { I: [0, 0], K: [0, 0], P: [0, 0], Q: [0, 0] }, l0: {} };
+    for (let t = 0; t < k; t++) {
+      const at = items.filter(it => it.raws && it.raws[t]), refs = at.filter(it => it.ref);
+      if (refs.length < E.XS_MIN_REF) continue;
+      const srt = (key, f) => refs.map(it => f ? f(it) : it.raws[t][key]).filter(ok).sort((a, b) => a - b);
+      const zs = key => { const v = refs.map(it => it.raws[t][key]).filter(ok); const n = v.length; if (n < E.XS_MIN_REF) return null; let m = 0; for (const x of v) m += x; m /= n; let s = 0; for (const x of v) s += (x - m) * (x - m); s = Math.sqrt(s / (n - 1)); return s > 1e-12 ? x => clamp((x - m) / s, -3, 3) : null; };
+      const z6 = zs('mr6'), z12 = zs('mr12'), qz = it => { const r = it.raws[t], a = z6 && ok(r.mr6) ? z6(r.mr6) : NaN, b = z12 && ok(r.mr12) ? z12(r.mr12) : NaN; return ok(a) && ok(b) ? (a + b) / 2 : ok(a) ? a : ok(b) ? b : NaN; };
+      const G = new Map(); for (const it of refs) { const v = it.raws[t].r6; if (!it.grp || !ok(v)) continue; const g = G.get(it.grp) || [0, 0]; g[0] += v; g[1]++; G.set(it.grp, g); }
+      const gv = it => { const g = G.get(it.grp); return g && g[1] >= E.XS_MIN_GRP ? g[0] / g[1] : NaN; };
+      const R = { I: srt('hi52r'), P: srt('rsw'), Q: srt(null, qz), K: srt(null, gv) };
+      for (const it of at) {
+        const r = it.raws[t], v = { I: r.hi52r, P: r.rsw, Q: qz(it), K: gv(it) }, o = out[it.sym];
+        for (const a of E.ALGO_XS) { if (!ok(v[a]) || R[a].length < E.XS_MIN_REF) continue; if (t === 0) o.l0[a] = 1; if (!o.l0[a]) continue; o.acc[a][0] += pctOf(R[a], v[a]); o.acc[a][1]++; }
+      }
+    }
+    const res = {}; for (const [s, o] of Object.entries(out)) { const x = {}; for (const a of E.ALGO_XS) if (o.acc[a][1]) x[a] = Math.round(o.acc[a][0] / o.acc[a][1] * 100) / 100; res[s] = x; }
+    return res;
+  };
+  // MarketSmith-style rating panel (display only, PRO_SURVEY B1): RS rating 1–99 (= snapshot P), Group rank 1–99 (= snapshot K, higher =
+  // stronger industry), 52-week-high rank 1–99 (= I), Momentum rank (= Q) and an Accumulation/Distribution grade A–E from algorithm H's
+  // native value (CMF + up/down volume + acc/dist days, 5-bar mean): A ≥ 75 · B ≥ 60 · C ≥ 40 · D ≥ 25 · E below. Missing → null.
+  E.panel = function (xs, hNative) {
+    const r99 = v => ok(v) ? Math.max(1, Math.min(99, Math.round(v))) : null, x = xs || {};
+    const ad = ok(hNative) ? (hNative >= 75 ? 'A' : hNative >= 60 ? 'B' : hNative >= 40 ? 'C' : hNative >= 25 ? 'D' : 'E') : null;
+    return { rs: r99(x.P), grp: r99(x.K), hi52: r99(x.I), mom: r99(x.Q), ad };
+  };
+  // Nifty regime over the last k bars: mean of (Nifty close > its 200 EMA) over bars i … i−k+1 where both exist (NaN if none) — the
+  // ensemble's regime-conditional weights read it (research mirrors it from the mkt200 feature at the recorded lags)
+  E.regAt = function (MA, i, k) { if (!MA) return NaN; let s = 0, n = 0; for (let t = 0; t < k && i - t >= 0; t++) { const c = MA.c[i - t], e = MA.e200[i - t]; if (ok(c) && ok(e)) { s += c > e ? 1 : 0; n++; } } return n ? s / n : NaN; };
   // ---- C: gradient-boosted trees. G = {f: feature keys, imp: imputation per feature (missing non-f.* value), b: base, t: flat trees
   // (22 numbers each: 7 internal nodes [feature index, threshold] in level order, then 8 leaf values; feature −1 = always left),
   // smooth: k, cal: {x, y}}. Rule at a node: x > threshold → right child.
@@ -695,7 +834,7 @@
   E.ENS_Q = Array.from({ length: 41 }, (_, j) => j / 40);
   E.ensOk = function (S) {
     if (!S || typeof S !== 'object' || !(Number.isInteger(S.k) && S.k >= 1 && S.k <= 10)) return false;
-    if (S.cal && (typeof S.cal !== 'object' || !Object.entries(S.cal).every(([a, c]) => E.ALGO_NAT.includes(a) && calOk(c)))) return false;
+    if (S.cal && (typeof S.cal !== 'object' || !Object.entries(S.cal).every(([a, c]) => (E.ALGO_NAT.includes(a) || E.ALGO_XS.includes(a)) && calOk(c)))) return false;
     if (S.gbt != null && !E.gbtOk(S.gbt)) return false;
     if (S.lin != null && !E.linOk(S.lin)) return false;
     if (S.cut != null && (typeof S.cut !== 'object' || !Object.values(S.cut).every(ok))) return false;
@@ -703,13 +842,15 @@
       if (typeof S.w !== 'object' || !Object.entries(S.w).every(([a, w]) => E.ALGOS.includes(a) && ok(w) && w >= 0)) return false;
       if (!S.q || !Object.keys(S.w).every(a => !(S.w[a] > 0) || (Array.isArray(S.q[a]) && S.q[a].length === 41 && calOk({ x: S.q[a], y: E.ENS_Q })))) return false;
       if (!calOk(S.ecal)) return false;
+      if (S.wr != null && !(S.wr && ['up', 'dn'].every(r => S.wr[r] && typeof S.wr[r] === 'object' && Object.entries(S.wr[r]).every(([a, w]) => E.ALGOS.includes(a) && ok(w) && w >= 0 && (!(w > 0) || (Array.isArray(S.q[a]) && S.q[a].length === 41)))))) return false;
+      if (S.sg != null && !(E.gbtOk(Object.assign({}, S.sg, { cal: { x: [0, 1], y: [0, 1] } })) && S.sg.f.every(k => k === 'reg' || (k[0] === 'p' && Array.isArray(S.q[k.slice(1)]) && S.q[k.slice(1)].length === 41)))) return false;
     }
     if (S.adopted && !S.w) return false;
     return true;
   };
   // shown score of every algorithm for one horizon. o = {rule (A), FV (feature frames [F(i), F(i−1), …] or one object), NA (native frames
   // [algoNative(i), algoNative(i−1), …])}; S = ens[hz] (may be undefined), Lb = ridge used as B (lin[hz] or S.lin). Integers only.
-  E.algoEval = function (o, S, Lb) {
+  E.algoEval = function (o, S, Lb) { // o.XS = cross-sectional snapshot {I, K, P, Q} of this stock (row.xs), mapped by S.cal like the natives
     const out = {};
     if (ok(o.rule)) out.A = o.rule;
     if (Lb && o.FV && ok(o.rule)) out.B = E.linScore(Lb, o.FV, o.rule);
@@ -721,18 +862,30 @@
       const cal = S && S.cal && S.cal[a], m = s / n;
       out[a] = Math.round(clamp(cal ? E.calMap(cal, m) : m, 0, 100));
     }
+    if (o.XS) for (const a of E.ALGO_XS) { const v = o.XS[a]; if (!ok(v)) continue; const cal = S && S.cal && S.cal[a]; out[a] = Math.round(clamp(cal ? E.calMap(cal, v) : v, 0, 100)); }
     return out;
   };
   // how many algorithms are at or above their own BUY cut (S.cut[a], default 58)
   E.agreeOf = function (S, al) {
-    let n = 0, of = 0; for (const a of E.ALGOS) { const s = al[a]; if (!ok(s)) continue; of++; const c = S && S.cut && ok(S.cut[a]) ? S.cut[a] : 58; if (s >= c) n++; }
+    // with a research section, only the algorithms it has a BUY cut for count (a model.json from before round 5 keeps its A–H meaning)
+    let n = 0, of = 0; for (const a of E.ALGOS) { const s = al[a]; if (!ok(s)) continue; if (S && S.cut && !ok(S.cut[a])) continue; of++; const c = S && S.cut && ok(S.cut[a]) ? S.cut[a] : 58; if (s >= c) n++; }
     return { n, of };
   };
   // ensemble score: Σ w·percentile / Σ w over the algorithms that scored, mapped by S.ecal; NaN if nothing to combine
-  E.ensOf = function (S, al) {
+  // combination before ecal (shared with research = parity by construction). method 'gbt': boosted trees S.sg over the algorithms' pooled
+  // percentiles ('pA' …, missing → S.sg.imp) + 'reg'; regime weights S.wr {up, dn}: w = reg·up + (1 − reg)·dn with reg = E.regAt (Nifty
+  // above its 200 EMA share over the last k bars; unknown → S.w); else Σ w·percentile / Σ w over the algorithms that scored.
+  E.ensRawOf = function (S, al, ctx) {
+    if (!S || !S.w) return NaN;
+    const pc = a => E.calMap({ x: S.q[a], y: E.ENS_Q }, al[a]), reg = ctx && ok(ctx.reg) ? ctx.reg : NaN;
+    if (S.sg) { const F = {}; for (const k of S.sg.f) F[k] = k === 'reg' ? reg : (ok(al[k.slice(1)]) ? pc(k.slice(1)) : NaN); return E.gbtRaw(S.sg, F); }
+    const R = S.wr && ok(reg) ? S.wr : null;
+    let s = 0, w = 0; for (const a of E.ALGOS) { const wa = R ? reg * (R.up[a] || 0) + (1 - reg) * (R.dn[a] || 0) : S.w[a]; if (!(wa > 0) || !ok(al[a])) continue; s += wa * pc(a); w += wa; }
+    return w > 0 ? s / w : NaN;
+  };
+  E.ensOf = function (S, al, ctx) {
     if (!S || !S.w || !S.ecal) return NaN;
-    let s = 0, w = 0; for (const a of E.ALGOS) { const wa = S.w[a]; if (!(wa > 0) || !ok(al[a])) continue; s += wa * E.calMap({ x: S.q[a], y: E.ENS_Q }, al[a]); w += wa; }
-    return w > 0 ? Math.round(clamp(E.calMap(S.ecal, s / w), 0, 100)) : NaN;
+    const r = E.ensRawOf(S, al, ctx); return ok(r) ? Math.round(clamp(E.calMap(S.ecal, r), 0, 100)) : NaN;
   };
   // compact form for list rows (E.quick / scan_in.json): al = [A, B, C, D, E, F, G, H] (null = not scored), ag = [n, of]. Readers take either form.
   E.packAlgos = h => h && h.algos ? { al: E.ALGOS.map(a => ok(h.algos[a]) ? h.algos[a] : null), ag: [h.agree.n, h.agree.of] } : {};
@@ -1293,24 +1446,26 @@
     }
     // learned linear models (model.json `lin`, tools/research.js): only for horizons that passed the out-of-sample gate
     const LIN = E.MODEL.lin || {}, ENS = E.MODEL.ens || {}; let FV = null;
+    const DV = opts.deliv ? E.alignSeries(D, opts.deliv) : null; // delivery % series (LDB 'DELIV:<SYM>'), optional
+    const M = opts.idx || E.CTX.idx, MA = M ? E.alignMarket(D, M) : null; // Nifty aligned to D: mkt features, algorithms J/M, ensemble regime
     const linB = k => LIN[k] || (ENS[k] && ENS[k].lin) || null; // ridge used as algorithm B (adopted lin, else the ensemble's own copy)
     if (Object.keys(FS).some(k => k !== 'intraday' && (linB(k) || (ENS[k] && ENS[k].gbt)))) {
       const fv = {}; for (const k in FS) if (k !== 'intraday') for (const x of FS[k]) if (x[4]) fv[x[4]] = x[1];
-      const M = opts.idx || E.CTX.idx, MA = M ? E.alignMarket(D, M) : null;
-      FV = E.features(I, i, { fv, m: MA, xs: opts.xs || null });
+      FV = E.features(I, i, { fv, m: MA, xs: opts.xs || null, dv: DV });
       // smoothed models (lin[hz].smooth = k): feature frames of the k−1 previous bars, computed once for every horizon
       const kMax = Math.max(1, ...Object.keys(FS).filter(k => k !== 'intraday').map(k => Math.max(E.linK(linB(k)), ENS[k] && ENS[k].gbt ? ENS[k].gbt.smooth || 1 : 1)));
-      if (kMax > 1) { const hzs = Object.keys(FS).filter(k => k !== 'intraday'); FV = [FV]; for (let t = 1; t < kMax && i - t >= 30; t++) FV.push(E.featuresAt(I, i - t, { m: MA, hz: hzs }).F); }
+      if (kMax > 1) { const hzs = Object.keys(FS).filter(k => k !== 'intraday'); FV = [FV]; for (let t = 1; t < kMax && i - t >= 30; t++) FV.push(E.featuresAt(I, i - t, { m: MA, hz: hzs, dv: DV }).F); }
     }
     // native scores of algorithms D–H at the last k completed bars (horizon-independent; each horizon smooths + maps them)
     const kN = Math.max(1, ...Object.keys(FS).filter(k => k !== 'intraday').map(k => ENS[k] ? ENS[k].k : E.ALGO_K)), NA = [];
-    for (let t = 0; t < kN && i - t >= 60; t++) NA.push(E.algoNative(I, i - t));
+    for (let t = 0; t < kN && i - t >= 60; t++) NA.push(E.algoNative(I, i - t, { m: MA }));
+    const XS = opts.xs && typeof opts.xs === 'object' ? opts.xs : null; // cross-sectional snapshot saved by the scan (row.xs) — never recomputed here
     for (const k of Object.keys(H)) {
       if (!FS[k]) { hz[k] = { na: true, label: H[k].label, dur: H[k].dur }; continue; }
       const f = FS[k], rule = toScore(combine(f)), L = FV && k !== 'intraday' ? LIN[k] : null;
       // algorithms A–H (+ ensemble): B equals the learned score when lin[hz] exists, so it is computed once
-      const al = k === 'intraday' ? null : E.algoEval({ rule, FV, NA }, ENS[k], FV ? linB(k) : null), ag = al ? E.agreeOf(ENS[k], al) : null;
-      const en = al && E.ensAdopted(k) ? E.ensOf(ENS[k], al) : NaN;
+      const al = k === 'intraday' ? null : E.algoEval({ rule, FV, NA, XS }, ENS[k], FV ? linB(k) : null), ag = al ? E.agreeOf(ENS[k], al) : null;
+      const en = al && E.ensAdopted(k) ? E.ensOf(ENS[k], al, { reg: E.regAt(MA, i, ENS[k].k) }) : NaN;
       const score = ok(en) ? en : L ? al.B : rule, act = action(score, k, opts.canShort);
       const why = f.map(x => ({ w: x[0] * x[1], t: x[1] >= 0 ? x[2] : x[3] })).filter(x => Math.abs(x.w) > 0.2).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, 4);
       const lv = act.d ? levels(I, i, k, act.d, tick, price) : null;
@@ -1333,8 +1488,8 @@
     const hi52 = maxIn(D.h, i - 251, i), lo52 = minIn(D.l, i - 251, i);
     const res = {
       price, prev: prevC, chg: (price / prevC - 1) * 100, live, barT: D.t[i], overall, overallAction: action(overall, 'overall', opts.canShort).a,
-      horizons: hz, patterns: pats, cross, setups: sets, chartPats: E.chartPatterns(I, tick), srLevels: E.levels(I), candles: cdl,
-      stats: { ret63: I.n > 63 ? (D.c[i] / D.c[i - 63] - 1) * 100 : NaN, ret126: I.n > 126 ? (D.c[i] / D.c[i - 126] - 1) * 100 : NaN, turnover: (() => { let s = 0, m = 0; for (let j = Math.max(0, i - 19); j <= i; j++) { s += D.c[j] * (D.v[j] || 0); m++; } return s / m; })(), rsi: I.rsi[i], adx: I.adx[i], atr: I.atr[i], atrPct: I.atr[i] / price * 100, volx: I.v20[i - 1] ? D.v[i] / I.v20[i - 1] : NaN, hi52, lo52, e20: I.e20[i], e50: I.e50[i], e200: I.e200[i], st: I.st.dir[i] },
+      horizons: hz, patterns: pats, cross, setups: sets, panel: E.panel(XS, (() => { let q = 0, n = 0; for (const o of NA.slice(0, E.ALGO_K)) if (ok(o.H)) { q += o.H; n++; } return n && NA.length && ok(NA[0].H) ? q / n : NaN; })()), chartPats: E.chartPatterns(I, tick), srLevels: E.levels(I), candles: cdl,
+      stats: { ret63: I.n > 63 ? (D.c[i] / D.c[i - 63] - 1) * 100 : NaN, ret126: I.n > 126 ? (D.c[i] / D.c[i - 126] - 1) * 100 : NaN, turnover: (() => { let s = 0, m = 0; for (let j = Math.max(0, i - 19); j <= i; j++) { s += D.c[j] * (D.v[j] || 0); m++; } return s / m; })(), rsi: I.rsi[i], adx: I.adx[i], atr: I.atr[i], atrPct: I.atr[i] / price * 100, volx: I.v20[i - 1] ? D.v[i] / I.v20[i - 1] : NaN, max20: E.max20At(D.c, i), deliv: DV ? DV[i] : NaN, hi52, lo52, e20: I.e20[i], e50: I.e50[i], e200: I.e200[i], st: I.st.dir[i] },
       I,
     };
     if (opts.fnoSym) {
@@ -1432,6 +1587,13 @@
       if (!v.every(([, x]) => x >= m)) return null;
       why.push(v.map(([k, x]) => `${(H[k] || { label: k }).label} ${x}`).join(', ') + ` agree (≥ ${m})`);
     }
+    if (ok(R.minAgreeFrac)) { // share of the algorithms that scored which are at or above their own BUY cut
+      const ag = E.rowAgree(H2[hz] || row[hz]); if (!(ag && ag.of > 0 && ag.n / ag.of >= R.minAgreeFrac - 1e-9)) return null;
+      why.push(`${ag.n}/${ag.of} algorithms agree (≥ ${Math.round(R.minAgreeFrac * 100)}%)`);
+    }
+    if (R.noVeto) { if (E.vetoes(row, hz, ctx).length) return null; why.push('No disqualifier (trend, liquidity, volatility, lottery spike, stretch)'); }
+    if (ok(R.minRs)) { const P = row.xs && ok(row.xs.P) ? row.xs.P : NaN; if (!(P >= R.minRs)) return null; why.push(`RS rating ${Math.max(1, Math.min(99, Math.round(P)))} ≥ ${R.minRs}`); }
+    if (ok(R.nearHi)) { if (!(ok(row.price) && ok(row.hi52) && row.price >= R.nearHi * row.hi52)) return null; why.push(`Within ${Math.round((1 - R.nearHi) * 100)}% of the 52-week high`); }
     if (ok(R.minAgree)) { // multi-algorithm agreement (row.horizons[hz].agree {n, of} or the list row's ag [n, of]; E.agreeOf)
       const ag = E.rowAgree(H2[hz] || row[hz]); if (!(ag && ag.n >= R.minAgree)) return null;
       why.push(`${ag.n}/${ag.of} algorithms agree (≥ ${R.minAgree})`);
@@ -1453,6 +1615,34 @@
     const T = c.test;
     return { hz, measured: true, tier: c.tier || 'confirmed', hit: T.hit, hitLo: T.hitLo, up: T.up, avg: T.avg, med: T.med, p5: T.p5, n: T.n, perMonth: T.perMonth, baseHit: T.baseHit, baseAvg: T.baseAvg, fold: T.fold, days: c.days, why };
   };
+  // ---------- disqualifiers (vetoes): a very weak factor caps the rating at HOLD however good the average ----------
+  // v = {c, e20, e50, e200, atr, turn (₹ 20d avg), max20 (largest 1-day % gain in 20 bars), chg (today %), volx, deliv (delivery %)}.
+  // Price-based vetoes are tested by tools/research.js (VETOES section: removing them must improve the top decile after cost in BOTH folds);
+  // only the adopted ones (model.json research.vetoes[hz].on) cap a rating. Live-only ones (pump, ban, results) cannot be replayed on history:
+  // measured:false, they always cap (common-sense safety, labelled as such).
+  E.VETO_DEFS = {
+    down: { lbl: 'Downtrend: price and 50 EMA below the 200 EMA', f: v => ok(v.c) && ok(v.e50) && ok(v.e200) && v.c < v.e200 && v.e50 < v.e200 },
+    illiq: { lbl: 'Illiquid: under ₹2 Cr traded a day', f: v => ok(v.turn) && v.turn < 2e7 },
+    vol: { lbl: 'Extreme volatility: daily range (ATR) above 6% of price', f: v => ok(v.atr) && ok(v.c) && v.c > 0 && v.atr / v.c * 100 > 6 },
+    lottery: { lbl: 'Lottery spike: a one-day jump above 12% in the last 20 days', f: v => ok(v.max20) && v.max20 > 12 },
+    stretch: { lbl: 'Overextended: more than 4 ATR above the 20 EMA', f: v => ok(v.c) && ok(v.e20) && ok(v.atr) && v.atr > 0 && (v.c - v.e20) / v.atr > 4 },
+  };
+  E.VETO_LIVE = {
+    pump: { lbl: 'Low-delivery pump: +8–15% on >10× volume with delivery under 10%', f: v => ok(v.chg) && ok(v.volx) && ok(v.deliv) && v.chg >= 8 && v.chg <= 15 && v.volx > 10 && v.deliv < 10 && ok(v.turn) && v.turn > 2e7 },
+    ban: { lbl: 'In the F&O ban list today', f: (v, ctx) => !!(ctx && ctx.ban) },
+    results: { lbl: 'Results due within 2 days', f: (v, ctx) => !!(ctx && ctx.resultsDue) },
+  };
+  E.max20At = (C, i) => { if (i < 21) return NaN; let m = -Infinity; for (let j = i - 19; j <= i; j++) m = Math.max(m, C[j] / C[j - 1] - 1); return m * 100; }; // = feature max20
+  E.vetoVals = row => ({ c: row.price, e20: row.e20, e50: row.e50, e200: row.e200, atr: row.atr, turn: row.turnover, max20: row.max20, chg: row.chg, volx: row.volx, deliv: row.deliv });
+  // → [{k, lbl, cap, measured}] for one horizon of a list row / stock-page row (same fields as the 🎯 rows)
+  E.vetoes = function (row, hz, ctx = {}) {
+    if (!row) return []; const v = E.vetoVals(row), on = ((((E.MODEL || {}).research || {}).vetoes || {})[hz] || {}).on || [], out = [];
+    for (const [k, d] of Object.entries(E.VETO_DEFS)) if (d.f(v)) out.push({ k, lbl: d.lbl, cap: on.includes(k), measured: true });
+    for (const [k, d] of Object.entries(E.VETO_LIVE)) if (d.f(v, ctx)) out.push({ k, lbl: d.lbl, cap: true, measured: false });
+    return out;
+  };
+  E.vetoCap = (row, hz, ctx) => E.vetoes(row, hz, ctx).some(x => x.cap); // true → show at most HOLD for this horizon
+  E.anyVeto = (row, ctx) => E.vetoes(row, 'swing', ctx).length > 0; // 🎯 needs ALL vetoes to pass (adopted or not)
   // E.conviction(row, hz, ctx, rating) — hz: swing | short | medium | long | intraday. rating (optional) is only used for 'intraday':
   // the list's intraday E.hzRating rating (computed from row.intraday + ctx when omitted). Intraday has no historical intraday data, so
   // it is never measured: it returns an agreement flag {measured: false} when the swing rule fires AND the intraday rating ≥ 75.
@@ -1539,7 +1729,7 @@
     const H2 = r.horizons; delete r.I;
     const slim = h => h && !h.na ? Object.assign({ score: h.score, action: h.action, dir: h.dir, bt: h.bt, fv: h.fv, calib: h.calib, lvL: h.lvL }, h.rule != null ? { rule: h.rule } : {},
       E.packAlgos(h), h.ens != null ? { ens: h.ens } : {}) : h;
-    return { t: D.t[D.t.length - 1], barT: r.barT, live: r.live, mv: E.MODEL.v || 0, price: r.price, chg: r.chg, overall: r.overall, act: r.overallAction, swing: slim(H2.swing), short: slim(H2.short), intraday: slim(H2.intraday), long: slim(H2.long), medium: slim(H2.medium), horizons: { swing: slim(H2.swing), short: slim(H2.short), medium: slim(H2.medium), long: slim(H2.long) }, turnover: r.stats.turnover, ret63: r.stats.ret63, patterns: r.patterns.map(p => ({ n: p.n, b: p.b })), setups: r.setups.map(s => ({ n: s.n, k: s.k, b: s.b, q: s.q })), chartPats: (r.chartPats || []).map(p => ({ n: p.n, b: p.b, q: p.q, status: p.status, target: p.target })), cross: r.cross, candles: (r.candles || []).slice(0, 3).map(E.candleSlim), volx: r.stats.volx, rsi: r.stats.rsi, e20: r.stats.e20, e50: r.stats.e50, e200: r.stats.e200, atr: r.stats.atr, hi52: r.stats.hi52, lo52: r.stats.lo52 };
+    return { t: D.t[D.t.length - 1], barT: r.barT, live: r.live, mv: E.MODEL.v || 0, price: r.price, chg: r.chg, overall: r.overall, act: r.overallAction, swing: slim(H2.swing), short: slim(H2.short), intraday: slim(H2.intraday), long: slim(H2.long), medium: slim(H2.medium), horizons: { swing: slim(H2.swing), short: slim(H2.short), medium: slim(H2.medium), long: slim(H2.long) }, turnover: r.stats.turnover, ret63: r.stats.ret63, patterns: r.patterns.map(p => ({ n: p.n, b: p.b })), setups: r.setups.map(s => ({ n: s.n, k: s.k, b: s.b, q: s.q })), chartPats: (r.chartPats || []).map(p => ({ n: p.n, b: p.b, q: p.q, status: p.status, target: p.target })), cross: r.cross, candles: (r.candles || []).slice(0, 3).map(E.candleSlim), volx: r.stats.volx, rsi: r.stats.rsi, e20: r.stats.e20, e50: r.stats.e50, e200: r.stats.e200, atr: r.stats.atr, hi52: r.stats.hi52, lo52: r.stats.lo52, max20: r.stats.max20, deliv: ok(r.stats.deliv) ? r.stats.deliv : undefined, xs: opts.xs || undefined, panel: r.panel };
   };
 
   E._factors = (I, i, hz) => factors(I, i, hz, {});

@@ -55,7 +55,7 @@ jobs:
           git add www/model.json; [ -f data/research_report.txt ] && git add data/research_report.txt
           git diff --cached --quiet && exit 0
           git commit -m "Stock research: model v$(node -e "console.log(require('./www/model.json').v)") $(date -u +%F) [skip ci]"
-          for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && exit 0; sleep $((i*5)); done; exit 1
+          for i in 1 2 3; do git pull --rebase -X theirs origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }} && exit 0; sleep $((i*5)); done; exit 1
       - name: Decision in the job summary
         if: always()
         run: |

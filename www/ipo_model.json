@@ -1,0 +1,38 @@
+{
+  "v": 1,
+  "kind": "prior",
+  "name": "Published-evidence prior",
+  "source": "Bucket odds from a published study of 300+ Indian IPO listings since 2021 (IPO data from chittorgarh.com, prices from Fyers): dev-ritik.github.io/blog/2025/12/31/i-analyzed-300-indian-ipos-heres-what-actually-works. Success = listed above the issue price. NOT measured by this app: the phone replaces this file with its own walk-forward model (LDB 'ipo_model', kind 'measured') once enough IPOs with day-3 data have listed and the out-of-sample gate passes.",
+  "decisionDay": 3,
+  "smeCap": 85,
+  "allowApply": true,
+  "applyMin": 85,
+  "prior": {
+    "gmp": [
+      { "label": "below 0%", "min": null, "max": 0, "n": 40, "hit": 0.38, "med": 0.0 },
+      { "label": "0–10%", "min": 0, "max": 10, "n": 99, "hit": 0.49, "med": 0.0 },
+      { "label": "10–15%", "min": 10, "max": 15, "n": 29, "hit": 0.62, "med": 0.04 },
+      { "label": "15–20%", "min": 15, "max": 20, "n": 20, "hit": 0.85, "med": 0.14 },
+      { "label": "20–25%", "min": 20, "max": 25, "n": 21, "hit": 0.81, "med": 0.19 },
+      { "label": "25–30%", "min": 25, "max": 30, "n": 22, "hit": 0.82, "med": 0.23 },
+      { "label": "30–60%", "min": 30, "max": 60, "n": 57, "hit": 0.98, "med": 0.37 },
+      { "label": "60%+", "min": 60, "max": null, "n": 34, "hit": 1.0, "med": 0.74 }
+    ],
+    "subs": [
+      { "label": "under 1×", "min": null, "max": 1, "n": 5, "hit": 0.2, "med": -0.01 },
+      { "label": "1–10×", "min": 1, "max": 10, "n": 100, "hit": 0.43, "med": 0.0 },
+      { "label": "10–20×", "min": 10, "max": 20, "n": 32, "hit": 0.62, "med": 0.08 },
+      { "label": "20–30×", "min": 20, "max": 30, "n": 24, "hit": 0.5, "med": 0.01 },
+      { "label": "30–50×", "min": 30, "max": 50, "n": 32, "hit": 0.81, "med": 0.12 },
+      { "label": "50×+", "min": 50, "max": null, "n": 129, "hit": 0.95, "med": 0.36 }
+    ],
+    "correlations": { "gmp": 0.82, "total": 0.70, "qib": 0.67, "nii": 0.58, "retail": 0.46, "note": "Pearson r with listing-day return in the same study (Spearman: GMP 0.76, total 0.72, QIB 0.73, NII 0.62, retail 0.56)" },
+    "afterListing": "1-month median return after listing was negative in every listing-gain bucket of the study (e.g. 50%+ listing gain → −5.3% median over the next month), so 'Apply for listing gains' means sell on listing day."
+  },
+  "bands": [
+    { "min": 80, "max": null, "label": "Strong", "verdict": "Apply for listing gains", "n": 154, "hit": 0.92, "medListing": 37, "odds": "about 9 in 10 listed above issue (GMP ≥ 15% buckets of the study; middle IPO in the 30–60% bucket, median +37%)" },
+    { "min": 60, "max": 80, "label": "Mixed", "verdict": "Avoid", "n": 29, "hit": 0.62, "medListing": 4, "odds": "about 6 in 10 listed above issue, median gain +4%" },
+    { "min": 0, "max": 60, "label": "Weak", "verdict": "Avoid", "n": 139, "hit": 0.46, "medListing": 0, "odds": "under half listed above issue" }
+  ],
+  "baseline": { "n": 322, "hit": 0.69, "note": "Applying to every IPO in the study: about 7 in 10 listed above issue" }
+}

@@ -4,3 +4,4 @@ www/desk.html
 package*.json
 www/mstock.js
 www/version.json
+www/industry_map.json

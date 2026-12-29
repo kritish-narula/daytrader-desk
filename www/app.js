@@ -92,7 +92,8 @@ function formingBar(D, mkt = S.mkt) {
   return f.format(new Date(D.t[D.t.length - 1] * 1000)) === f.format(new Date());
 }
 // exchange holidays (weekdays). NSE 2026 per exchange calendar; US NYSE 2026.
-const NSE_HOLIDAYS = new Set(['2026-01-15', '2026-01-26', '2026-03-03', '2026-03-26', '2026-03-31', '2026-04-03', '2026-04-14', '2026-05-01', '2026-05-28', '2026-06-26', '2026-09-14', '2026-10-02', '2026-10-20', '2026-11-10', '2026-11-24', '2026-12-25']);
+const NSE_HOLIDAYS = new Set(['2026-01-15', '2026-01-26', '2026-03-03', '2026-03-26', '2026-03-31', '2026-04-03', '2026-04-14', '2026-05-01', '2026-05-28', '2026-06-26', '2026-09-14', '2026-10-02', '2026-10-20', '2026-11-10', '2026-11-24', '2026-12-25',
+  '2027-01-26', '2027-03-10', '2027-03-22', '2027-03-26', '2027-04-14', '2027-04-15', '2027-04-19', '2027-05-17', '2027-06-16', '2027-10-29']); // 2027: NSE circular, Dec 2026
 const US_HOLIDAYS = new Set(['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25']);
 const cur = () => MK[S.mkt].cur;
 const fmt = (x, d = 2) => x == null || !isFinite(x) ? '–' : (+x).toLocaleString(S.mkt === 'IN' ? 'en-IN' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -122,7 +123,7 @@ function render() {
   $('#navFno').style.display = ''; $('#navFno').lastChild.textContent = S.mkt === 'US' ? 'Options' : 'F&O'; updBell();
   setLive(); window.scrollTo(0, 0);
   try {
-    ({ home: () => vHome(), scan: () => vScan(), fno: () => vFno(), saved: () => vSaved(), detail: () => vDetail(), broker: vBroker, alerts: vAlerts, ai: () => vAI(), settings: vSettings, learn: vLearn, paper: () => window.vPaper ? vPaper() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> Paper trading loading…</div>', flows: () => window.vFlows ? vFlows() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> Money flow loading…</div>', chain: () => window.vChain ? vChain() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> Option chain loading…</div>' })[S.tab](); // chain: options agent (ui-options.js)
+    ({ home: () => vHome(), scan: () => vScan(), fno: () => vFno(), saved: () => vSaved(), detail: () => vDetail(), broker: vBroker, alerts: vAlerts, ai: () => vAI(), settings: vSettings, learn: vLearn, local: () => window.vLocal ? vLocal() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> Loading…</div>', paper: () => window.vPaper ? vPaper() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> Paper trading loading…</div>', flows: () => window.vFlows ? vFlows() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> Money flow loading…</div>', ipo: () => window.vIpo ? vIpo() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> IPOs loading…</div>', ipod: () => window.vIpoDetail ? vIpoDetail() : go('ipo'), chain: () => window.vChain ? vChain() : $('#view').innerHTML = '<div class="empty"><span class="spin"></span> Option chain loading…</div>' })[S.tab](); // chain: options agent (ui-options.js)
   } catch (e) { if (e instanceof ReferenceError && !render._retry) { render._retry = 1; setTimeout(() => { render._retry = 0; render(); }, 60); return; } throw e; } // view scripts still loading
   const gb = $('#gear'); if (gb) gb.classList.toggle('on', !!(window.MS && MS.ok()));
 }
@@ -160,13 +161,15 @@ function newsOf(mkt, sym) { const n = S.news[nkey(mkt, sym)]; return n && Date.n
 function putNews(mkt, sym, N) { S.news[nkey(mkt, sym)] = { s: +(N.score * Math.min(1, N.n / 3)).toFixed(2), n: N.n, top: (N.items.find(i => i.s) || {}).title || '', at: Date.now() }; store.set('news', S.news); }
 async function regime(mkt) { // market trend from the index: nudges ratings ±5
   const r = S.regime[mkt]; if (r && S.idxD[mkt] && Date.now() - r.at < 15 * 60e3) return r.v;
-  try { const { D } = await chart(mkt === 'IN' ? '^NSEI' : '^GSPC', '2y', '1d'); const q = Engine.quick(D, { tick: 0.05, live: formingBar(D, mkt) }); const v = Engine.rating(q).signal; S.regime[mkt] = { v, at: Date.now(), ret63: q.ret63 }; S.idxD[mkt] = D; if (mkt === 'IN') Engine.CTX.idx = D; return v; }
+  try { const { D } = await dailyBars(mkt === 'IN' ? '^NSEI' : '^GSPC', mkt); const q = Engine.quick(D, { tick: 0.05, live: formingBar(D, mkt) }); const v = Engine.rating(q).signal; S.regime[mkt] = { v, at: Date.now(), ret63: q.ret63 }; S.idxD[mkt] = D; if (mkt === 'IN') Engine.CTX.idx = D; return v; }
   catch (e) { return 50; }
 }
 function rateRow(r, mkt = S.mkt) {
   if (!r || r.err) return null;
   const isIdx = mkt === 'IN' ? window.IDX_IN.some(x => x[0] === r.sym) : false, n = newsOf(mkt, r.sym);
-  return Engine.rating(r, { regime: isIdx ? 50 : (S.regime[mkt] || {}).v, news: n ? n.s : 0, beta: betaOf(r) });
+  const R = Engine.rating(r, { regime: isIdx ? 50 : (S.regime[mkt] || {}).v, news: 0, beta: betaOf(r) }); // news = context only (never moves a rating: untested, and it made list ≠ page)
+  if (R && mkt === 'IN' && Engine.vetoes && /BUY/.test(R.action || '')) { const vs = Engine.vetoes(r, 'swing', { ban: window.Local && Local.isBanned ? Local.isBanned(r.sym) : false }).filter(x => x.cap); if (vs.length) Object.assign(R, { rating: Math.min(R.rating, 57), action: 'HOLD / WAIT', vetoed: vs.map(x => x.lbl) }); }
+  return R;
 }
 // a row scored by an older model: a horizon that now has a learned model but was scored by the rules (no `rule` kept), or a
 // different model version. Its number would change the moment the stock page re-scores it → kept out of the ranking until refreshed.
@@ -179,7 +182,13 @@ const rowOld = r => !!(r && !r.err && (rowStale(r) || (r.mv && Engine.MODEL.v &&
 function hzRate(r, hz, mkt = S.mkt) {
   if (!r || !r[hz] || r[hz].na) return null;
   const n = newsOf(mkt, r.sym), isIdx = mkt === 'IN' && window.IDX_IN.some(x => x[0] === r.sym);
-  return Engine.hzRating(r[hz], hz, { regime: isIdx ? 50 : (S.regime[mkt] || {}).v, news: n ? n.s : 0, canShort: mkt === 'US' || isFno(r.sym), beta: betaOf(r) });
+  const R = Engine.hzRating(r[hz], hz, { regime: isIdx ? 50 : (S.regime[mkt] || {}).v, news: 0, canShort: mkt === 'US' || isFno(r.sym), beta: betaOf(r) });
+  // disqualifiers (F&O ban, delivery-poor pump, and any price-based veto the research proved useful) cap a BUY at HOLD — same row → same cap on list and page
+  if (R && mkt === 'IN' && hz !== 'intraday' && Engine.vetoes && R.dir > 0) {
+    const vs = Engine.vetoes(r, hz, { ban: window.Local && Local.isBanned ? Local.isBanned(r.sym) : false }).filter(x => x.cap);
+    if (vs.length) Object.assign(R, { rating: Math.min(R.rating, 57), action: 'HOLD / WAIT', dir: 0, vetoed: vs.map(x => x.lbl) });
+  }
+  return R;
 }
 const actLabel = a => ({ 'STRONG BUY': 'S.BUY', 'BUY': 'BUY', 'HOLD / WAIT': 'HOLD', 'SELL / AVOID': 'SELL', 'STRONG SELL': 'S.SELL', 'SELL': 'SELL', 'SELL / EXIT': 'EXIT', 'AVOID': 'AVOID' }[a] || a);
 async function msQuotes(syms, mkt) {
@@ -203,17 +212,34 @@ function doneIntra(D, sec = 300) {
 function sessionFrac(mkt) { if (!marketOpen(mkt)) return 1; const p = new Intl.DateTimeFormat('en-US', { timeZone: MK[mkt].tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()); const m = +p.find(x => x.type === 'hour').value * 60 + +p.find(x => x.type === 'minute').value; return Math.max(0.05, Math.min(1, (m - MK[mkt].open) / (MK[mkt].close - MK[mkt].open))); }
 function idxChg(mkt) { const D = S.idxD[mkt]; if (!D || D.c.length < 2) return null; const n = D.c.length - 1; return (D.c[n] / D.c[n - 1] - 1) * 100; }
 const freshIntra = r => !!(r && r.intraAt && Date.now() - r.intraAt < 40 * 60e3);
-async function dailyQuick(sym, mkt, Q) {
-  const [{ D, meta }, intra] = await Promise.all([chart(ySym(sym, mkt), '2y', '1d'), intraBars(sym, mkt).catch(() => null)]);
+// daily history for scoring. Local mode (India): the phone's own database (www/local.js → LDB), refreshed incrementally and cut to the
+// canonical 2-year window, so the scanner, the background scan and the stock page score IDENTICAL bars. Else Yahoo range=2y.
+async function dailyBars(ys, mkt) {
+  if (mkt === 'IN' && window.Local && Local.enabled && Local.enabled() && window.LDB) { try { return await Local.chart2y(ys); } catch (e) {} }
+  return chart(ys, '2y', '1d');
+}
+// one scan row from daily bars (+ optional 5-min bars and mStock quotes). Shared by dailyQuick (scanner / watch) and the phone's
+// background scan (www/localscan.js) so both produce the same row for the same bars. Keeps h.fv (callers drop it after Learn.log).
+// cross-sectional snapshot (RS rating, 52w-high rank, group rank, vol-adjusted momentum) saved by the last FULL phone scan.
+// List rows, rolling refreshes and the stock page all read THIS saved snapshot → list = page by construction.
+function xsOf(sym) { const m = S.xsSnap && S.xsSnap.map; return m && m[sym] ? m[sym] : undefined; }
+async function delivOf(sym, mkt = S.mkt) { if (mkt !== 'IN' || !window.LDB) return null; try { return await LDB.getBars('DELIV:' + sym); } catch (e) { return null; } }
+function quickFromBars(sym, mkt, D, meta, intra, Q, o = {}) {
+  meta = meta || {};
   // one rule-set for price + previous close (see MS.basis in broker.js); meta.chartPreviousClose is NOT used (for a 2y range it is
   // the close before the range start). mStock quote when connected, else Yahoo's last price, marked src 'yf'.
   const mq = Q && Q[sym], hasMs = !!(mq && mq.last_price);
   const b = MS.basis(D, { mkt, lp: hasMs ? mq.last_price : meta.regularMarketPrice, pq: hasMs && mq.ohlc ? mq.ohlc.close : null, q: mq, ms: hasMs, ts: meta.regularMarketTime });
-  const q = Engine.quick(D, { intra, tick: MK[mkt].tick, canShort: mkt === 'US' || isFno(sym), price: b ? b.price : undefined, live: formingBar(D, mkt) });
+  const q = Engine.quick(D, { intra, tick: MK[mkt].tick, canShort: mkt === 'US' || isFno(sym), price: b ? b.price : undefined, live: formingBar(D, mkt), xs: mkt === 'IN' ? (o.xs || xsOf(sym)) : undefined, deliv: o.deliv || undefined });
   if (!q.err && intra) q.intraAt = Date.now();
   if (!q.err) try { q.btst = Engine.btst(D, intra, { regime: (S.regime[mkt] || {}).v, nifChg: idxChg(mkt), frac: sessionFrac(mkt) }); } catch (e) {}
   if (!q.err && b && b.prev) { q.chg = (q.price / b.prev - 1) * 100; q.prev = b.prev; }
   if (!q.err) { q.risk = riskOf(D, mkt, sym); q.src = b ? b.src : 'yf'; q.srcAt = Date.now(); if (b && b.official) q.closeDay = b.day; }
+  return q;
+}
+async function dailyQuick(sym, mkt, Q) {
+  const [{ D, meta }, intra, deliv] = await Promise.all([dailyBars(ySym(sym, mkt), mkt), intraBars(sym, mkt).catch(() => null), delivOf(sym, mkt)]);
+  const q = quickFromBars(sym, mkt, D, meta, intra, Q, { deliv });
   if (!q.err && window.Learn) { Learn.resolve(sym, mkt, D); Learn.log(sym, mkt, q.horizons, q.t, q.price); }
   if (!q.err && q.horizons) for (const h of Object.values(q.horizons)) if (h && h.fv) delete h.fv;
   return q;
@@ -712,12 +738,18 @@ function vSettings() {
    <div class="srow"><div><b>Trading capital</b></div><input id="cap" class="inp" style="width:130px;margin:0" inputmode="numeric" value="${S.sizing.capital}"></div>
    <div class="srow"><div><b>Risk per trade</b><div class="note">% of capital</div></div><select id="rpct">${[0.25, 0.5, 1, 1.5, 2].map(x => `<option ${S.sizing.riskPct == x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
    <div class="srow"><div><b>Risk-free rate (${S.mkt === 'IN' ? 'India' : 'US'})</b><div class="note">% per year</div></div><input id="rf" class="inp" style="width:80px;margin:0" inputmode="decimal" value="${S.rf[S.mkt]}"></div></div>
-  <h3>App</h3><div class="list"><div class="row" id="goUpd"><div class="nm" style="min-width:0;flex:1"><div class="s">⬆️ App updates</div><div class="f" id="updF" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Checking…</div></div><div class="px">›</div></div></div>
+  <h3>Data & background</h3><div class="list"><div class="row" id="goLocal"><div class="nm" style="min-width:0;flex:1"><div class="s">📱 Local mode</div><div class="f" id="lmF" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Prices, scans, training — all on this phone</div></div><div class="px">›</div></div></div>
+  <h3>App</h3><div class="card"><div class="srow"><div><b>Check GitHub for app updates</b><div class="note">Optional. The app never needs GitHub to work; this only looks for a newer APK.</div></div><input type="checkbox" class="tg" id="updOn" ${window.Updater && Updater.on() ? 'checked' : ''}></div></div>
+  <div class="list"><div class="row" id="goUpd"><div class="nm" style="min-width:0;flex:1"><div class="s">⬆️ App updates</div><div class="f" id="updF" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${window.Updater && Updater.on() ? 'Checking…' : 'Update check is off'}</div></div><div class="px">›</div></div></div>
   <h3>Tools</h3><div class="list"><div class="row" id="goAI"><div class="nm"><div class="s">🧠 Self-learning</div><div class="f">How accurate each score band really is · what the app learned</div></div><div class="px">›</div></div><div class="row" id="goLearn"><div class="nm"><div class="s">📘 Alpha, beta & risk explained</div><div class="f">What each number means and where the app uses it</div></div><div class="px">›</div></div><div class="row" id="goDesk"><div class="nm"><div class="s">🧪 ORB Desk</div><div class="f">Opening-range breakout + 10,000-replay Time Machine</div></div><div class="px">›</div></div></div>
   <p class="note">DayTrader Desk · analysis only, never places orders. Not investment advice.</p>`;
   $('#back').onclick = back; $('#goBroker').onclick = () => go('broker'); $('#goDesk').onclick = () => { location.href = 'desk.html'; }; $('#goLearn').onclick = () => go('learn'); $('#goAI').onclick = () => go('ai');
   if (window.Updater) { const show = () => { const u = Updater.available(), c = Updater.current(), f = $('#updF'); if (f) f.innerHTML = u ? `<span class="up">Build ${u.build} available · tap to update</span>` : `You're on build ${c.build || '?'}${c.signed ? '' : ' · <span class="wa">needs one last reinstall to enable updates</span>'}`; };
-    Updater.check().then(show); $('#goUpd').onclick = async () => { $('#updF').textContent = 'Checking…'; await Updater.check(true); show(); if (Updater.available()) Updater.install(); else toast('You have the latest build'); }; }
+    if (Updater.on()) Updater.check().then(show); else { const f = $('#updF'); if (f) f.textContent = `Build ${Updater.current().build || '?'} · update check is off`; }
+    $('#goUpd').onclick = async () => { if (!Updater.on()) return toast('Turn on “Check GitHub for app updates” first.'); $('#updF').textContent = 'Checking…'; await Updater.check(true); show(); if (Updater.available()) Updater.install(); else toast('You have the latest build'); };
+    $('#updOn').onchange = e => { Updater.setOn(e.target.checked); vSettings(); }; }
+  $('#goLocal').onclick = () => go('local');
+  if (window.Local) Local.cardRow().then(t => { const f = $('#lmF'); if (f && t) f.textContent = t; }).catch(() => {});
   $('#cap').onchange = e => { S.sizing.capital = Math.max(0, +e.target.value || 0); store.set('sizingBy', S.sizingBy); };
   $('#rpct').onchange = e => { S.sizing.riskPct = +e.target.value; store.set('sizingBy', S.sizingBy); };
   $('#rf').onchange = e => { const v = +e.target.value; if (isFinite(v) && v >= 0 && v < 20) { S.rf[S.mkt] = v; store.set('rf', S.rf); } };
@@ -740,7 +772,7 @@ function vAlerts() {
   ${L.length ? `<div class="list">${L.map(a => `<div class="row" data-asym="${esc(a.sym)}" data-amkt="${a.mkt}"><div class="aic ${a.read ? '' : 'new'}">${/down|news/.test(a.kind) && /negative|downgraded|below/.test(a.title) ? '🔻' : a.kind.startsWith('p') ? '⏰' : a.kind.startsWith('x') ? '✂️' : a.kind.startsWith('set') ? '🧭' : a.kind === 'news' ? '📰' : '⭐'}</div><div class="nm"><div class="s" style="font-size:14px">${esc(a.title)}</div><div class="f" style="white-space:normal">${esc(a.body)}</div></div><div class="px note">${ago(a.t)}</div></div>`).join('')}</div>`
     : '<div class="empty">No alerts yet.<br>They appear after scans, on saved stocks and when price alerts hit.</div>'}`;
   $('#back').onclick = back; const c = $('#aclr'); if (c) c.onclick = () => { Alerts.clear(); vAlerts(); };
-  document.querySelectorAll('[data-asym]').forEach(r => r.onclick = () => { S.mkt = r.dataset.amkt; store.set('mkt', S.mkt); openDetail(r.dataset.asym); });
+  document.querySelectorAll('[data-asym]').forEach(r => r.onclick = () => { if (/^IPO:/.test(r.dataset.asym)) { if (window.openIpo) openIpo(r.dataset.asym.slice(4)); return; } S.mkt = r.dataset.amkt; store.set('mkt', S.mkt); openDetail(r.dataset.asym); });
   Alerts.markRead();
 }
 function updBell() { const b = $('#bell'); if (!b) return; const n = Alerts.unread(), prev = +(b.dataset.c || 0); b.dataset.n = n > 99 ? '99+' : n || ''; b.dataset.c = n; b.title = n ? `${n} new alert${n > 1 ? 's' : ''}` : 'Alerts'; if (n > prev) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } }
@@ -784,14 +816,14 @@ async function watchTick() {
 function openDetail(sym, hz, ctx) { S.detail = { sym, mkt: S.mkt, ctx: ctx || null }; S.hz = hz || 'overall'; go('detail'); }
 function rowFromA(A) { // same shape as a scan row, so the list shows the same rating
   const slim = h => h && !h.na ? Object.assign({ score: h.score, action: h.action, dir: h.dir, bt: h.bt }, h.rule != null ? { rule: h.rule } : {}, Engine.packAlgos ? Engine.packAlgos(h) : {}) : h, H = A.horizons;
-  return { mv: Engine.MODEL.v || 0, barT: A.barT, live: A.live, candles: (A.candles || []).slice(0, 3).map(Engine.candleSlim), e20: A.stats.e20, e50: A.stats.e50, e200: A.stats.e200, atr: A.stats.atr, price: A.price, chg: A.chg, overall: A.overall, act: A.overallAction, swing: slim(H.swing), short: slim(H.short), intraday: slim(H.intraday), medium: slim(H.medium), long: slim(H.long),
+  return { mv: Engine.MODEL.v || 0, barT: A.barT, live: A.live, panel: A.panel, max20: A.stats && A.stats.max20, deliv: A.stats && A.stats.deliv != null ? A.stats.deliv : undefined, candles: (A.candles || []).slice(0, 3).map(Engine.candleSlim), e20: A.stats.e20, e50: A.stats.e50, e200: A.stats.e200, atr: A.stats.atr, price: A.price, chg: A.chg, overall: A.overall, act: A.overallAction, swing: slim(H.swing), short: slim(H.short), intraday: slim(H.intraday), medium: slim(H.medium), long: slim(H.long),
     horizons: { swing: slim(H.swing), short: slim(H.short), medium: slim(H.medium), long: slim(H.long) }, turnover: A.stats.turnover, ret63: A.stats.ret63, risk: A.risk || null, patterns: A.patterns.map(p => ({ n: p.n, b: p.b })), setups: A.setups.map(s => ({ n: s.n, k: s.k, b: s.b, q: s.q })), chartPats: (A.chartPats || []).map(p => ({ n: p.n, b: p.b, q: p.q, status: p.status, target: p.target })), cross: A.cross, volx: A.stats.volx, rsi: A.stats.rsi };
 }
 async function loadDetail() {
   const { sym, mkt } = S.detail, ys = ySym(sym, mkt), useMS = mkt === 'IN' && window.MS && MS.ok();
   let d = null, it = null, src = 'Yahoo Finance', msErr = null, prev = null;
   // same daily history as the scanner (Yahoo 2y) so the rating matches the list; mStock adds the live price
-  try { d = await chart(ys, '2y', '1d'); } catch (e) {
+  try { d = await dailyBars(ys, mkt); } catch (e) {
     if (!useMS) throw e;
     try { const D = await MS.candles(sym, 'day', 730); d = { D, meta: {} }; src = 'mStock'; } catch (e2) { throw e; }
   }
@@ -813,12 +845,15 @@ async function loadDetail() {
   let news = S.detail.news;
   if (!news || Date.now() - news.at > 5 * 60e3) { try { news = Object.assign(await News.get(ys, nameOf(sym, mkt), mkt === 'IN'), { at: Date.now() }); putNews(mkt, sym, news); } catch (e) { news = { items: [], score: 0, n: 0, err: e.message, at: Date.now() }; } }
   await regime(mkt);
-  const A = Engine.analyze(d.D, { intra: it && marketOpen(mkt) ? doneIntra(it.D) : null, live: formingBar(d.D, mkt), tick: MK[mkt].tick, canShort: mkt === 'US' || fno, backtest: true, price, fnoSym: fno ? sym : null, lot: foLot(sym) });
+  const deliv = await delivOf(sym, mkt);
+  const A = Engine.analyze(d.D, { intra: it && marketOpen(mkt) ? doneIntra(it.D) : null, live: formingBar(d.D, mkt), xs: mkt === 'IN' ? xsOf(sym) : undefined, deliv: deliv || undefined, tick: MK[mkt].tick, canShort: mkt === 'US' || fno, backtest: true, price, fnoSym: fno ? sym : null, lot: foLot(sym) });
   if (prev && !A.err) { A.chg = (A.price / prev - 1) * 100; A.prev = prev; }
   if (!A.err) A.risk = riskOf(d.D, mkt, sym);
   if (!A.err && window.Learn) { Learn.resolve(sym, mkt, d.D); Learn.log(sym, mkt, A.horizons, d.D.t[d.D.t.length - 1], A.price); }
   let R = null;
-  if (!A.err) { const row = Object.assign({ sym, at: Date.now() }, rowFromA(A), it && marketOpen(mkt) ? { intraAt: Date.now() } : {}); R = rateRow(row, mkt); upsertRow(mkt, row); store.set('scan', S.scan);
+  if (!A.err) { const row = Object.assign({ sym, at: Date.now() }, rowFromA(A), it && marketOpen(mkt) ? { intraAt: Date.now() } : {}, mkt === 'IN' && xsOf(sym) ? { xs: xsOf(sym) } : {});
+    try { row.btst = Engine.btst(d.D, it ? doneIntra(it.D) : null, { regime: (S.regime[mkt] || {}).v, nifChg: idxChg(mkt), frac: sessionFrac(mkt) }); A.btst = row.btst; } catch (e) {} // same Tomorrow score as the list
+    R = rateRow(row, mkt); upsertRow(mkt, row); store.set('scan', S.scan);
     Alerts.evaluate({ sym, mkt, price: A.price, rating: R.rating, action: R.action, setups: A.setups, chartPats: A.chartPats, cross: A.cross, news: newsOf(mkt, sym) }, S.saved[mkt].includes(sym)); Alerts.save(); Alerts.flush(); }
   Object.assign(S.detail, { A, R, D: d.D, intra: it && it.D, meta: d.meta, at: Date.now(), src, msErr, news, px: bs ? { price: A.price, prev: A.prev, src: bs.src, official: bs.official, idle: bs.idle, day: bs.day, at: bs.at } : null });
 }

@@ -1,10 +1,9 @@
 /* Paper-trading league screen (vPaper), Home card (paperCardHTML / bindPaperCard) and the on-device live session.
-   Data: data/paper.json + data/paper_history.json written by GitHub Actions (tools/paper.js) after every NSE close.
+   Data: LDB docs 'paper' + 'paper_history', computed ON THIS PHONE after every NSE close (www/localscan.js → www/papercore.js).
    With mStock connected and the market open, open trades are marked to live prices; F&O trades opened today also get a
    "live premium" twin on this phone (the real premium the first time the app sees the trade). Paper only: no orders. */
 (function () {
   'use strict';
-  const BASE = 'https://raw.githubusercontent.com/kritish-narula/daytrader-desk/main/data/';
   const PP = { data: store.get('paperData', null), hist: store.get('paperHist', null), at: store.get('paperAt', 0), hAt: store.get('paperHAt', 0), err: null, live: {}, liveAt: 0, loading: null };
   const twins = () => store.get('paperLive', {});
   const inr = (x, d = 0) => x == null || !isFinite(x) ? '–' : '₹' + (+x).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -19,7 +18,7 @@
   const nameOfS = id => { const r = PP.data && PP.data.strategies.find(s => s.id === id); return r ? r.short : id; };
 
   // ---------- data ----------
-  async function getJ(file) { const r = await fetch(BASE + file + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status === 404 ? 'not published yet' : 'HTTP ' + r.status); return r.json(); }
+  async function getJ(file) { const j = window.LDB ? await LDB.getDoc(file.replace(/\.json$/, '')) : null; if (!j) throw new Error('not computed yet — the league runs on this phone after the close (Settings → Local mode)'); return j; }
   async function load(force) {
     if (!force && PP.data && Date.now() - PP.at < 15 * 60e3) return PP.data;
     if (PP.loading) return PP.loading;
@@ -37,6 +36,7 @@
     return PP.hist;
   }
   window.paperData = () => PP.data;
+  window.PaperUI = { reload: async () => { await load(true); PP.hist = null; await loadHist(); if (S.tab === 'paper' && window.vPaper) vPaper(); } }; // called by the phone's league job
   // today's signals from promoted strategies for a symbol (hook for the stock page / scanner tags)
   window.paperSignalsFor = sym => ((PP.data && PP.data.leaders && PP.data.leaders.signals) || []).filter(x => x.sym === sym);
 
@@ -70,7 +70,7 @@
   function fresh(d) {
     if (!d) return '';
     const upd = d.updated ? new Date(d.updated) : null, ageH = upd ? (Date.now() - upd) / 36e5 : 99;
-    return `<div class="pp-fresh ${ageH > 80 ? 'old' : ''}">Updated ${esc(d.updatedIST || '')} from CI · sessions up to <b>${esc(d.asOf)}</b>${d.liveFrom ? ` · live-forward since <b>${esc(d.liveFrom)}</b>` : ''}${ageH > 80 ? ' · <b>stale</b>: the daily job may have failed' : ''}</div>`;
+    return `<div class="pp-fresh ${ageH > 80 ? 'old' : ''}">Updated ${esc(d.updatedIST || '')} ${/phone/i.test(d.source || '') ? 'on this phone' : 'from CI'} · sessions up to <b>${esc(d.asOf)}</b>${d.liveFrom ? ` · live-forward since <b>${esc(d.liveFrom)}</b>` : ''}${ageH > 80 ? ' · <b>stale</b>: the after-close job has not run (open Settings → Local mode)' : ''}</div>`;
   }
   function statLine(x, r) {
     const a = x.all, live = x.live.n, bf = x.bf.n;
@@ -109,7 +109,7 @@
     if (S.paperSel && d && d.strategies.some(s => s.id === S.paperSel)) return vStrat(S.paperSel);
     const V = $('#view');
     if (!d) {
-      const msg = e => `No league data yet (${esc(e)}). It appears after the first run of the GitHub job "Paper-trading league" (every trading day after 4:15 PM IST).`;
+      const msg = e => `No league data yet (${esc(e)}). The league runs on this phone after every NSE close (3:45 PM IST) — or start it now in Settings → 📱 Local mode.`;
       V.innerHTML = `<div class="dh"><div class="t"><div class="s">📒 Paper league</div><div class="f">Strategies paper-trade every day; the best get promoted</div></div></div>
         <div class="card"><div class="empty" id="ppEmpty"><span class="spin"></span> Loading the paper league…</div></div>`;
       load(true).then(x => { if (S.tab !== 'paper') return; if (x) vPaper(); else { const e = $('#ppEmpty'); if (e) e.textContent = msg(PP.err || 'unknown error'); } });

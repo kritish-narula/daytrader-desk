@@ -259,7 +259,7 @@ function listStrip(row) {
   if (!one) return `<div class="card lstrip"><div class="sub">From your list · ${esc(names)}</div><div class="note">No longer qualifies on the latest candle — it will drop off at the next ↻ Re-rank.</div></div>`;
   const moved = ctx.shown != null && ctx.shown !== one.rating, intra = ctx.fs.includes('intraday');
   const why = !moved ? 'same number as the list' : `list showed ${ctx.shown}${intra ? ' — a newer 5-minute candle has closed since; the list now shows this too' : ' — re-scored on the latest completed candle; the list now shows this too'}`;
-  return `<div class="card lstrip"><div class="ls-n ${vcls(one.rating)}">${one.rating}</div><div style="flex:1;min-width:0"><div class="sub">From your list · ${esc(names)}${one.label ? ' · ' + esc(one.label) : ''}</div><div class="note">${esc(one.sub || '')} — ${esc(why)}</div></div></div>`;
+  return `<div class="card lstrip"><div class="ls-n ${vcls(one.rating)}">${one.rating}</div><div style="flex:1;min-width:0"><div class="sub">From your list · ${esc(names)}${one.label && one.label.toLowerCase() !== names.toLowerCase().replace(' term', '') ? ' · ' + esc(one.label) : ''}</div><div class="note">${esc(one.sub || '')} — ${esc(why)}</div></div></div>`;
 }
 // 🧠 the 8 independent algorithms for the selected horizon: each one's score, whether it says BUY, and how it did out of sample
 const ALG_SHORT = { A: 'Rules', B: 'Ridge', C: 'Trees', D: 'Momentum', E: 'Pullback', F: 'Trend setup', G: 'Low-vol trend', H: 'Accumulation' };
@@ -287,12 +287,23 @@ function candleCardHTML(A) {
     return `<div class="pat"><div class="ic">${ic}</div><div style="flex:1;min-width:0"><b>${esc(c.n)}</b><div class="note">${esc(c.note || '')}</div>${body}</div></div>`;
   }).join('')}</div>`;
 }
+// MarketSmith-style ratings (1–99, cross-sectional vs the whole NSE list, saved by the last full scan) + any disqualifier on this stock
+function panelHTML(row, RH) {
+  const P = row.panel || {}, cells = [['RS rating', P.rs], ['Group rank', P.grp], ['52w-high rank', P.hi52], ['Momentum rank', P.mom], ['Acc/Dist', P.ad]].filter(x => x[1] != null);
+  const vet = [...new Set(Object.values(RH || {}).flatMap(R => (R && R.vetoed) || []))], ban = window.Local && Local.isBanned && Local.isBanned(row.sym);
+  if (!cells.length && !vet.length && !ban) return '';
+  const cl = v => typeof v === 'number' ? (v >= 80 ? 'up' : v <= 30 ? 'dn' : '') : (/[AB]/.test(v) ? 'up' : /[DE]/.test(v) ? 'dn' : '');
+  return `<div class="card pnl">${cells.length ? `<div class="pnl-g">${cells.map(([l, v]) => `<div><div class="l">${l}</div><div class="v ${cl(v)}">${v}</div></div>`).join('')}</div>` : ''}
+    ${ban ? '<div class="warn" style="margin-top:8px">⛔ In the F&O ban list today — no new F&O positions allowed.</div>' : ''}
+    ${vet.length ? `<div class="warn" style="margin-top:8px">⚠ Capped at HOLD: ${esc(vet.join(' · '))}</div>` : ''}
+    ${cells.length ? '<div class="note" style="margin-top:6px">1–99 vs every NSE stock (99 = top 1%). Acc/Dist A = heavy buying … E = heavy selling.</div>' : ''}</div>`;
+}
 // ---------- the page ----------
 function drawDetail(isRefresh) {
   const { A, R, sym } = S.detail, c = cur();
   if (A.err) { $('#dbody').innerHTML = `<div class="warn">${esc(A.err)}</div>`; return; }
   const H = A.horizons, mkt = S.detail.mkt;
-  const row = Object.assign({ sym }, rowFromA(A)), RH = {};
+  const row = Object.assign({ sym }, rowFromA(A), A.btst ? { btst: A.btst } : {}, S.mkt === 'IN' && xsOf(sym) ? { xs: xsOf(sym) } : {}), RH = {};
   for (const x of HZ) RH[x] = hzRate(row, x, mkt);
   const sel = S.hz === 'overall' || !RH[S.hz] ? 'overall' : S.hz;
   const top = sel === 'overall' ? Object.assign({ label: 'Overall rating' }, R) : Object.assign({ label: H[sel].label + ' rating' }, RH[sel]);
@@ -308,6 +319,7 @@ function drawDetail(isRefresh) {
   const rest = `
   ${A.stats.turnover < (S.minTurnover[mkt] || 0) ? `<div class="warn">⚠ Thinly traded: about ${c}${fmt(A.stats.turnover / (mkt === 'IN' ? 1e7 : 1e6), 2)} ${mkt === 'IN' ? 'Cr' : 'M'} a day. Wide spreads and slippage can wipe out the edge.</div>` : ''}
   ${listStrip(row)}
+  ${panelHTML(row, RH)}
   <h3>Rating <span class="note">tap a horizon</span></h3>
   <div class="card dr">
    <div class="hero">${ring(top.rating)}<div style="flex:1;min-width:0"><div class="sub">${esc(top.label)}</div><div class="verdict ${vcls(top.rating)}">${top.action}</div>
@@ -315,7 +327,7 @@ function drawDetail(isRefresh) {
      <div><span>Signal</span><b>${top.signal}</b></div>
      <div><span>Proven edge</span><b class="${top.edge == null ? '' : top.edge >= 50 ? 'up' : 'dn'}">${top.edge == null ? 'n/a' : top.edge}</b>${top.bt ? `<small>${top.bt.wins}/${top.bt.n} wins</small>` : ''}</div>
      <div><span>Market</span><b>${top.regAdj >= 0 ? '+' : ''}${top.regAdj}</b>${A.risk ? `<small>β ${A.risk.beta.toFixed(1)}</small>` : ''}</div>
-     <div><span>News</span><b>${top.newsAdj >= 0 ? '+' : ''}${top.newsAdj}</b></div>
+     <div><span>News</span><b class="mu" style="font-size:12px">context</b></div>
     </div></div></div>
    <div class="hzrow">${['overall', ...HZ].map(x => { const v = x === 'overall' ? R : RH[x]; return `<button data-h="${x}" class="hzc ${x === sel ? 'on' : ''}"><span>${x === 'overall' ? 'Overall' : H[x].label.replace(' term', '')}</span><b class="${!v ? 'mu' : vcls(v.rating)}">${v ? v.rating : '–'}</b></button>`; }).join('')}</div>
   </div>
@@ -323,7 +335,7 @@ function drawDetail(isRefresh) {
   <div class="card hz">${h.na ? `<div class="empty">Not enough history for ${h.label.toLowerCase()} analysis.</div>` : `
    <div class="top2"><span class="pill ${pillCls}">${Rk.action}</span><div style="flex:1"><div class="dw-r">${Rk.rating}<span class="mu">/100 ${esc(h.label.toLowerCase())} rating</span></div><div class="sub">⏱ ${h.dur}</div></div></div>
    <div class="meter"><i style="left:calc(${Rk.rating}% - 2px)"></i></div><div class="dw-scale"><span>Sell ≤42</span><span>Wait</span><span>Buy ≥58</span></div>
-   <div class="dw-odds">${odds}</div>${typeof calibLine === 'function' ? calibLine(h) : ''}${Rk.dir && h.bt && h.bt.odds != null && h.bt.odds < 100 / (1 + (h.levels ? h.levels.rr1 : 1.5)) ? `<div class="warn" style="margin:8px 0 0">⚠ Weak edge: on ${esc(sym)} this signal hit Target 1 less often than the ${Math.round(100 / (1 + h.levels.rr1))}% needed to break even. Trade smaller, or wait for a pattern trigger.</div>` : ''}
+   <div class="dw-odds">${odds}</div>${typeof calibLine === 'function' ? calibLine(h) : ''}${Rk.dir && h.bt && h.bt.odds != null && h.bt.odds < 100 / (1 + (h.levels ? h.levels.rr1 : 1.5)) ? `<div class="warn" style="margin:8px 0 0">⚠ Weak edge: on ${esc(sym)} this signal hit Target 1 less often than the ${Math.round(100 / (1 + (h.levels ? h.levels.rr1 : 1.5)))}% needed to break even. Trade smaller, or wait for a pattern trigger.</div>` : ''}
    ${(() => { const cp = (A.chartPats || []).find(p => p.status !== 'forming' && p.b && Rk.dir && p.b !== Rk.dir && p.q >= 70); return cp ? `<div class="warn" style="margin:8px 0 0">⚠ Conflict: a <b>${esc(cp.n)}</b> (${esc(cp.status)}) points the other way. Trade smaller or wait until it is resolved.</div>` : ''; })()}
    ${L ? `<div class="lv">${lvl('Entry', 'E', L.entry, 'e')}${lvl('Stop loss', 'SL', L.stop, 's')}${lvl('Target 1', 'T1', L.t1, 't')}${lvl('Target 2', 'T2', L.t2, 't')}</div>
    ${sizeLine(L, A, mkt)}<div class="sub">Risk ${L.riskPct.toFixed(1)}% · Reward:risk 1:${L.rr1} / 1:${L.rr2}${L.vwap ? ` · VWAP ${fmt(L.vwap)}` : ''}${Rk.noShort ? ' · Exit longs or avoid. Shorting needs F&O.' : ''}${k === 'intraday' && mkt === 'IN' ? ' · Square off by 3:15 PM' : ''}</div>

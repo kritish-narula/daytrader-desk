@@ -89,6 +89,7 @@ function vHome() {
   <div id="sres"></div>${mkt === 'IN' && !MS.ok() ? `<div class="warn" id="msBan" style="cursor:pointer">${MS.cfg().apiKey ? 'mStock session expired. Tap to log in.' : 'Connect mStock for live prices. Tap to set up.'}</div>` : ''}
   ${marketSummaryHTML(m)}
   ${window.flowsCardHTML ? flowsCardHTML() : ''}
+  ${mkt === 'IN' && window.ipoCardHTML ? ipoCardHTML() : ''}
   ${window.morningCardHTML ? morningCardHTML() : ''}
   ${window.tradesCardHTML ? tradesCardHTML() : ''}
   ${window.pfCardHTML ? pfCardHTML() : ''}
@@ -112,7 +113,7 @@ function vHome() {
   });
   hydrateRows($('#wl'), 30, true); hydrateRows($('#picks'), 8); hydrateRows($('#movers'), 5);
   if (!navigator.onLine) v.insertAdjacentHTML('afterbegin', '<div class="warn">You are offline.</div>');
-  window.bindMorningCard && bindMorningCard(); window.bindTradesCard && bindTradesCard(); window.bindPfCard && bindPfCard(); window.bindPaperCard && bindPaperCard(); window.bindFlowsCard && bindFlowsCard();
+  window.bindIpoCard && bindIpoCard(); window.bindMorningCard && bindMorningCard(); window.bindTradesCard && bindTradesCard(); window.bindPfCard && bindPfCard(); window.bindPaperCard && bindPaperCard(); window.bindFlowsCard && bindFlowsCard();
 }
 
 function vScan() {

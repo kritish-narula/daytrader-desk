@@ -18,7 +18,7 @@ t('put skew: lower strike gets higher IV, IV ≈ VIX at the money', () => { cons
 
 // ---------- calendar ----------
 t('NIFTY weekly expiry on Tuesday; holiday (24-Nov-2026) moves it to Monday', () => { assert.deepStrictEqual(P.expiries('NIFTY', '2026-11-18', 3), ['2026-11-23', '2026-12-01', '2026-12-08']); });
-t('BANKNIFTY monthly = last Tuesday', () => { assert.deepStrictEqual(P.expiries('BANKNIFTY', '2026-11-25', 2), ['2026-12-29', '2027-01-26']); });
+t('BANKNIFTY monthly = last Tuesday (26-Jan-2027 is Republic Day → Monday 25-Jan)', () => { assert.deepStrictEqual(P.expiries('BANKNIFTY', '2026-11-25', 2), ['2026-12-29', '2027-01-25']); });
 t('SENSEX weekly Thursday', () => { assert.deepStrictEqual(P.expiries('SENSEX', '2026-11-20', 2), ['2026-11-26', '2026-12-03']); });
 t('before 1-Sep-2025: NIFTY Thursday, SENSEX Tuesday', () => { assert.strictEqual(P.expiries('NIFTY', '2025-08-25', 1)[0], '2025-08-28'); assert.strictEqual(P.expiries('SENSEX', '2025-08-20', 1)[0], '2025-08-26'); });
 t('Holi 3-Mar-2026 (Tue) → NIFTY expiry Monday 2-Mar', () => assert.strictEqual(P.expiries('NIFTY', '2026-02-26', 1)[0], '2026-03-02'));
