@@ -1,6 +1,6 @@
 /* DayTrader Desk — paper-trading league (shared by the app and the CI runner tools/paper.js).
    Every strategy has fixed rules (entry trigger, stop, targets, max holding days, position size, costs).
-   CI (GitHub Actions, Yahoo daily bars, no broker credentials) runs the league every trading day after the close and
+   The phone (www/localscan.js → www/papercore.js; tools/paper.js is the optional Node backup) runs the league every trading day after the close and
    writes data/paper*.json; the app shows the league and, when mStock is connected, marks open trades to live prices.
    Nothing here places orders. All results are PAPER results; F&O premiums in CI are SIMULATED with Black-Scholes. */
 (function (root) {
@@ -76,6 +76,7 @@
   // ======================================================================================================
   // Weekday trading holidays 2026 (NSE circular, Dec 2025). Past dates in CI are also checked against the actual bars.
   P.HOLIDAYS = new Set(['2026-01-15', '2026-01-26', '2026-03-03', '2026-03-26', '2026-03-31', '2026-04-03', '2026-04-14', '2026-05-01', '2026-05-28', '2026-06-26', '2026-09-14', '2026-10-02', '2026-10-20', '2026-11-10', '2026-11-24', '2026-12-25',
+    '2027-01-26', '2027-03-10', '2027-03-22', '2027-03-26', '2027-04-14', '2027-04-15', '2027-04-19', '2027-05-17', '2027-06-16', '2027-10-29',
     '2025-02-26', '2025-03-14', '2025-03-31', '2025-04-10', '2025-04-14', '2025-04-18', '2025-05-01', '2025-08-15', '2025-08-27', '2025-10-02', '2025-10-21', '2025-10-22', '2025-11-05', '2025-12-25']);
   const dU = s => new Date(s + 'T00:00:00Z');
   const sD = d => d.toISOString().slice(0, 10);

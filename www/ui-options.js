@@ -94,7 +94,7 @@
   function drawChain() {
     const C = S.chain, ch = C.ch, box = $('#ocBox'); if (!box || !ch) return;
     const cols = colsFor(ch);
-    box.innerHTML = `<div class="card oc-hd">${headHTML(ch)}</div>
+    box.innerHTML = `<div class="card oc-hd">${headHTML(ch)}</div><div class="card oc-pro" id="ocPro">${proHTML(C.pro, ch)}</div>
      <div class="oc-cols"><span class="note">Columns (pick up to 3 per side)</span><div class="chips wrap">${ORDER.filter(c => (ch.hasOI || (c !== 'oi' && c !== 'doi')) && (ch.hasVol || c !== 'vol')).map(c => `<button data-col="${c}" class="${cols.includes(c) ? 'on' : ''}">${COLS[c].h}</button>`).join('')}</div></div>
      <div class="oc-tbl" id="ocTbl">${ladderHTML(ch)}</div>
      <button class="btn g w" id="ocAll" style="margin-top:8px">${C.all ? 'Show ±10 strikes' : `Show all ${ch.rows.length} strikes`}</button>
@@ -102,7 +102,32 @@
       ${ch.hasOI ? '<b class="it LB">LB</b> long build-up (price↑ OI↑) · <b class="it SB">SB</b> short build-up (price↓ OI↑) · <b class="it SC">SC</b> short covering (price↑ OI↓) · <b class="it LU">LU</b> long unwinding (price↓ OI↓) · ' : ''}
       IV and Greeks: Black-Scholes, r 6.5%, time to 15:30 IST on expiry day${ch.src !== 'Model' && ch.rows.some(r => r.ce && r.ce.ivSrc) ? ' (IV from NSE; solved from the live price when mStock updates it)' : ' (IV solved from the premium)'}. Expected move = ATM straddle. Tap a strike for the contract, Greeks and payoff.</div>
      <p class="note">Not investment advice. Options can lose 100% of the premium quickly.</p>`;
-    bindChain();
+    bindChain(); loadPro(ch);
+  }
+  // ---- pro panel: IV percentile, PCR trend, futures OI build-up, OI walls, strike build-up summary, expected move (context, not signals)
+  const pctTxt = v => v == null ? '–' : Math.round(v) + '';
+  function proHTML(P, ch) {
+    if (!P) return '<div class="note"><span class="spin"></span> IV percentile, futures OI and OI walls…</div>';
+    const iv = P.ivs || {}, pc = P.pcr || {}, f = P.fut, w = P.walls || { res: [], sup: [] }, em = P.em || {}, b = P.build;
+    const ivCell = iv.pct != null ? `<b class="${iv.pct >= 80 ? 'dn' : iv.pct <= 20 ? 'up' : ''}">${pctTxt(iv.pct)}</b><small>rank ${pctTxt(iv.rank)} · ${iv.n}d</small>` : `<b>–</b><small>${iv.n || 0}/20 days stored</small>`;
+    const fCell = f ? `<b class="${f.b === 'LB' || f.b === 'SC' ? 'up' : f.b === 'SB' || f.b === 'LU' ? 'dn' : ''}">${f.b ? OC.INTERP[f.b] : 'Flat'}</b><small>${fmt(f.px)} · OI ${OC.cmp(f.oi)} (${f.doi >= 0 ? '+' : ''}${OC.cmp(f.doi)})</small>` : '<b>–</b><small>no futures quote</small>';
+    const wl = (a, cls) => a.length ? a.map(x => `<span class="${cls}">${k0(x.k)} <small>${OC.cmp(x.oi)}${x.doi ? (x.doi > 0 ? ' ↑' : ' ↓') : ''}</small></span>`).join('') : '<span class="mu">–</span>';
+    return `<div class="oc-stats">
+      <div><span>IV percentile</span>${ivCell}</div>
+      <div><span>PCR trend</span><b>${pc.avg5 != null ? pc.avg5.toFixed(2) : '–'}</b><small>5d avg · 20d ${pc.avg20 != null ? pc.avg20.toFixed(2) : '–'}${pc.z != null ? ` · z ${pc.z >= 0 ? '+' : ''}${pc.z.toFixed(1)}` : ''}</small></div>
+      <div><span>Futures</span>${fCell}</div>
+     </div>
+     <div class="oc-walls"><div><span>Resistance (call OI)</span>${wl(w.res, 'dn')}</div><div><span>Support (put OI)</span>${wl(w.sup, 'up')}</div></div>
+     ${em.sig ? `<div class="note">1σ range to expiry ${fmt(em.lo, 0)}–${fmt(em.hi, 0)} (≈${Math.round((em.pIn || 0.68) * 100)}% chance inside)${em.straddle ? ` · straddle ±${fmt(em.straddle, 0)}${em.pStr ? ` (${Math.round(em.pStr * 100)}% inside)` : ''}` : ''}</div>` : ''}
+     ${b ? `<div class="note">OI build-up near the money: ${esc(b.text)}</div>` : ''}
+     ${iv.pct != null ? `<div class="note">${esc(OC.ivLabel(iv))}</div>` : ''}
+     ${P.calWarn ? `<div class="warn">${esc(P.calWarn)}</div>` : ''}${P.banned ? `<div class="warn">${esc(ch.und)} is in the F&O ban period: no fresh positions (square-off only).</div>` : ''}
+     <div class="note mu">Context only: PCR, max pain, OI walls and build-up are not scored (no free 5-year OI history to test them). History stored on this phone: ${P.histDays} day${P.histDays === 1 ? '' : 's'}.</div>`;
+  }
+  async function loadPro(ch) {
+    const C = S.chain; if (C.proFor === ch) return; C.proFor = ch;
+    try { const P = await OC.proCtx(ch.und, ch); if (!OC.isIndex(ch.und)) P.banned = await OC.banned(ch.und); C.pro = P; } catch (e) { C.pro = { ivs: {}, pcr: {}, histDays: 0 }; }
+    const el = $('#ocPro'); if (el && S.chain === C) el.innerHTML = proHTML(C.pro, C.ch);
   }
   function bindChain() {
     const C = S.chain;
@@ -142,7 +167,7 @@
   function redraw() { // keep scroll position; only the head + ladder
     const hd = document.querySelector('.oc-hd'), t = $('#ocTbl'); if (!hd || !t) return drawChain();
     const sel = $('#ocExp'), open = document.activeElement === sel; if (open) return; // don't yank the expiry picker
-    hd.innerHTML = headHTML(S.chain.ch); t.innerHTML = ladderHTML(S.chain.ch); const ex = $('#ocExp'); if (ex) ex.onchange = () => loadChain(ex.value);
+    hd.innerHTML = headHTML(S.chain.ch); t.innerHTML = ladderHTML(S.chain.ch); if (S.chain.ch !== S.chain.proFor && !/mStock/.test(S.chain.ch.src || '')) loadPro(S.chain.ch); const ex = $('#ocExp'); if (ex) ex.onchange = () => loadChain(ex.value);
   }
   window.vChain = function () {
     const req = S.chainReq || { und: 'NIFTY' }, prev = S.chain;
@@ -249,6 +274,30 @@
   }
   window.ocCalc = calcSheet;
 
+  // multi-leg payoff (per lot): expiry line + today's (T+0) curve, breakevens, spot and the 1σ band
+  function legsSVG(legs, lot, S0, T, em, W = 340, H = 130) {
+    const span = Math.max((em || S0 * 0.02) * 2.2, S0 * 0.03, ...legs.map(L => Math.abs(L.k - S0) * 1.5)), P = OC.payoff(legs, S0, T, span, 70), q = Math.max(lot || 1, 1);
+    const ys = P.pts.flatMap(p => [p.exp * q, p.now * q]), yMax = Math.max(...ys, 1), yMin = Math.min(...ys, -1), pad = 14, lo = P.pts[0].s, hi = P.pts[P.pts.length - 1].s;
+    const X = s => pad + (s - lo) / (hi - lo) * (W - 2 * pad), Y = v => pad + (yMax - v) / (yMax - yMin || 1) * (H - 2 * pad);
+    const path = k => P.pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.s).toFixed(1)},${Y(p[k] * q).toFixed(1)}`).join('');
+    const band = em ? `<rect x="${X(Math.max(lo, S0 - em))}" y="${pad}" width="${X(Math.min(hi, S0 + em)) - X(Math.max(lo, S0 - em))}" height="${H - 2 * pad}" class="band"/>` : '';
+    return `<svg class="oc-pay" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none">${band}
+      <line x1="${pad}" x2="${W - pad}" y1="${Y(0)}" y2="${Y(0)}" class="z"/><path d="${path('now')}" class="pn"/><path d="${path('exp')}" class="pl"/>
+      <line x1="${X(S0)}" x2="${X(S0)}" y1="${pad}" y2="${H - pad}" class="sp"/><text x="${X(S0) + 3}" y="${pad + 8}">spot</text>
+      ${P.be.map(b => `<circle cx="${X(b)}" cy="${Y(0)}" r="3" class="be"/><text x="${X(b) + 4}" y="${Y(0) - 5}">BE ${fmt(b, 0)}</text>`).join('')}
+      <text x="${pad}" y="${H - 2}">${fmt(lo, 0)}</text><text x="${W - pad}" y="${H - 2}" text-anchor="end">${fmt(hi, 0)}</text></svg>`;
+  }
+  function payoffBlock(c, ch, sym) {
+    if (!c.legs || !c.legs.length || !ch) return '';
+    const lot = c.lot || 1, T = c.T || OC.tYears(c.exp), g = OC.legsGreeks(c.legs, c.spot, T), P = OC.payoff(c.legs, c.spot, T, c.spot * 0.2, 60), em = ((ch.an || {}).expMove) || ((ch.an || {}).sigMove);
+    const mx = v => !isFinite(v) ? 'unlimited' : '₹' + fmt(v * lot, 0), pBE = c.spread ? c.spread.pBE : c.pBE;
+    return `<details class="oc-payd"><summary>Payoff · breakeven ${fmt(c.spread ? c.spread.be : c.be, 0)}${pBE != null ? ` (${Math.round(pBE * 100)}% chance ${esc(sym)} ends beyond it)` : ''}</summary>
+      ${legsSVG(c.legs, lot, c.spot, T, em)}
+      <div class="note">Solid = at expiry · dashed = today (Black-Scholes at current IV) · shaded = expected move. Per ${lot > 1 ? 'lot of ' + lot : 'unit'}: max profit ${mx(P.maxProfit)} · max loss ${mx(P.maxLoss)}.</div>
+      <div class="note pc-g">Position Greeks (per lot): Δ ${fmt(g.delta * lot, 1)} · Γ ${(g.gamma * lot).toFixed(3)} · Θ ₹${fmt(g.theta * lot, 0)}/day · Vega ₹${fmt(g.vega * lot, 0)}/vol pt</div></details>`;
+  }
+  const altHTML = (c, sym) => { const a = c.alt; if (!a) return ''; return `<div class="note oc-alt">Defined-risk alternative: BUY ${k0(a.buyK)} ${c.cp} @ ₹${fmt(a.buyPx)} + SELL ${k0(a.sellK)} ${c.cp} @ ₹${fmt(a.sellPx)} → debit ₹${fmt(a.debit)} (max loss ₹${fmt(a.maxLossLot, 0)}/lot, max profit ₹${fmt(a.maxProfitLot, 0)}/lot, BE ${fmt(a.be, 0)}${a.pBE != null ? `, ${Math.round(a.pBE * 100)}% chance` : ''}). Cheaper and immune to an IV crush; caps the upside at ${k0(a.sellK)}.</div>`; };
+
   // =====================================================================================================
   // F&O call card (index + stock)
   // =====================================================================================================
@@ -281,6 +330,7 @@
       <div class="pc-conf"><span>Confidence</span><i><b style="width:${c.conf}%" class="${c.conf >= 70 ? 'up' : 'wa'}"></b></i><b>${c.conf}</b></div>
       <ul class="why">${c.why.slice(0, 7).map(w => `<li>${w.w > 0 ? '<span class="up">▲</span>' : w.w < 0 ? '<span class="dn">▼</span>' : '<span class="mu">•</span>'} ${esc(w.t)}</li>`).join('')}
        <li><span class="mu">•</span> Strike: ${esc(c.strikeWhy)}</li>${c.warn.map(w => `<li><span class="wa">!</span> ${esc(w)}</li>`).join('')}</ul>
+      ${altHTML(c, o.sym)}${payoffBlock(c, ch, o.sym)}
       ${tn}
       <div class="oc-btns">${trackBtn(pre)}<button class="btn g sm" data-oc="${esc(o.sym)}" data-exp="${c.exp}">⛓ Option chain</button><button class="btn g sm optOpen" data-sym="${esc(o.sym)}">Analysis</button></div></div>`;
   };
@@ -295,6 +345,7 @@
     const out = [];
     for (const r of sc.rows) {
       if (r.err || !isFno(r.sym) || OC.isIndex(r.sym) || ((S.fo || {})[r.sym] || {}).bseOnly) continue;
+      if (OC.bannedSync && OC.bannedSync(r.sym)) continue; // F&O ban period: never suggest its options
       let best = 0, bs = 0; for (const hz of ['swing', 'intraday']) { try { const x = hzRate(r, hz, 'IN'); if (x && isFinite(x.rating) && Math.abs(x.rating - 50) > best) { best = Math.abs(x.rating - 50); bs = x.rating - 50; } } catch (e) {} }
       if (best >= 15 && (!OC.stockGate || OC.stockGate(bs > 0 ? 'long' : 'short').ok)) out.push([r.sym, best]); // tuned: only the side the 5y walk-forward found an edge on
     }

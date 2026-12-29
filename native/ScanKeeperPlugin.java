@@ -6,7 +6,11 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
+import com.getcapacitor.JSArray;
+import org.json.JSONArray;
 import android.view.WindowManager;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -22,6 +26,73 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 @CapacitorPlugin(name = "ScanKeeper", permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
 public class ScanKeeperPlugin extends Plugin {
+    private static ScanKeeperPlugin instance;
+
+    @Override
+    public void load() { instance = this; }
+
+    @Override
+    protected void handleOnDestroy() { if (instance == this) instance = null; super.handleOnDestroy(); }
+
+    /** Local mode: an alarm fired while the app's WebView is alive → JS event 'localWake' {kind, key}. false = no live WebView. */
+    static boolean wake(String kind, String key) {
+        ScanKeeperPlugin p = instance;
+        if (p == null || p.getBridge() == null || p.getActivity() == null || p.getActivity().isDestroyed()) return false;
+        JSObject d = new JSObject(); d.put("kind", kind == null ? "" : kind); d.put("key", key == null ? "" : key);
+        p.notifyListeners("localWake", d, true);
+        return true;
+    }
+
+    /** Local mode: the next ~14 days of slots [{at, kind, key}] from www/local.js; native arms them one after another */
+    @PluginMethod
+    public void schedule(PluginCall call) {
+        JSArray a = call.getArray("slots", new JSArray());
+        LocalAlarms.saveSlots(getContext(), a == null ? new JSONArray() : a);
+        JSObject r = new JSObject(); r.put("exact", LocalAlarms.canExact(getContext())); r.put("armedAt", LocalAlarms.prefs(getContext()).getLong("armedAt", 0));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void perms(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("notify", Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+        r.put("exact", LocalAlarms.canExact(getContext()));
+        r.put("battery", LocalAlarms.ignoringBattery(getContext()));
+        r.put("armedAt", LocalAlarms.prefs(getContext()).getLong("armedAt", 0));
+        r.put("lastWakeError", LocalAlarms.prefs(getContext()).getString("lastWakeError", ""));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void requestExact(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 31 && !LocalAlarms.canExact(getContext())) {
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getContext().getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+            } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestBattery(PluginCall call) {
+        if (!LocalAlarms.ignoringBattery(getContext())) {
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+            } catch (Exception e) {
+                try { Intent j = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS); j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(j); } catch (Exception ignored) {}
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void power(PluginCall call) {
+        JSObject r = new JSObject(); r.put("charging", LocalAlarms.charging(getContext())); r.put("unmetered", LocalAlarms.unmetered(getContext())); call.resolve(r);
+    }
 
     @PluginMethod
     public void start(PluginCall call) {

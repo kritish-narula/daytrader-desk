@@ -50,6 +50,7 @@ jobs:
       - name: Build web assets
         run: |
           python3 build.py && rm www/desk_template.html www/tsla.json
+          cp data/industry_map.json www/industry_map.json   # curated industry groups for the phone's money-flow job (Local mode)
           node -e "const s=require('/tmp/sign.json');require('fs').writeFileSync('www/version.json',JSON.stringify({build:+process.env.GITHUB_RUN_NUMBER,signed:s.signed,date:new Date().toISOString().slice(0,10)}))"
       - name: Build APK
         env:
@@ -57,9 +58,11 @@ jobs:
         run: |
           npm init -y >/dev/null
           npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7
+          cp data/fno_params.json www/fno_params.json 2>/dev/null || true   # F&O defaults bundled in the APK (the phone retunes them weekly)
           npx cap add android
           npx cap sync android
           python3 native/patch_android.py
+          cp -r native/res/. android/app/src/main/res/   # app icon: red/green candles (replaces the default blue Capacitor icon)
           cd android && chmod +x gradlew
           if [ -n "$KS_FILE" ]; then
             cp "$KS_FILE" app/release.keystore
@@ -69,7 +72,11 @@ jobs:
             ./gradlew assembleDebug
             cp app/build/outputs/apk/debug/app-debug.apk ../DayTraderDesk.apk
           fi
+      - name: Keep the APK as a build artifact (test builds from other branches are never published)
+        uses: actions/upload-artifact@v4
+        with: {name: DayTraderDesk-apk, path: DayTraderDesk.apk, retention-days: 7}
       - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
         with:
           tag_name: build-${{ github.run_number }}
           name: DayTrader Desk build ${{ github.run_number }}

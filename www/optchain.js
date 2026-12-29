@@ -83,7 +83,8 @@
   const istParts = (t = Date.now()) => { const d = new Date(t + 5.5 * 3600e3); return { day: d.toISOString().slice(0, 10), mins: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
   const addDay = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const holidays = () => (typeof NSE_HOLIDAYS !== 'undefined' ? NSE_HOLIDAYS : (root && root.NSE_HOLIDAYS) || new Set()); // eslint-disable-line no-undef
-  OC.isTradingDay = s => { const w = new Date(s + 'T00:00:00Z').getUTCDay(); return w > 0 && w < 6 && !holidays().has(s); };
+  // app list (app.js NSE_HOLIDAYS) ∪ the 2025–2027 exchange list below (OC.HOL), so 2027 is right even before app.js is updated
+  OC.isTradingDay = s => { const w = new Date(s + 'T00:00:00Z').getUTCDay(); return w > 0 && w < 6 && !holidays().has(s) && !(OC.HOL && OC.HOL.has(s)); };
   // trading sessions left including today's (if it has not closed) and the expiry day itself
   OC.tradingDaysLeft = function (exp, now = Date.now()) {
     const p = istParts(now); let d = p.day, n = 0;
@@ -207,6 +208,7 @@
     const res = { sym: o.sym, side: o.side, hz, conv: Math.max(o.ce || 0, o.pe || 0), why: [], warn: [], at: now };
     const no = t => Object.assign(res, { notrade: t });
     if (!o.side) return no(o.blockWhy || `Neither side is rated ${o.thr || 65}+ (CALL ${o.ce} · PUT ${o.pe}). Without an edge, time decay beats option buyers. Wait.`);
+    if (o.banned || ctx.banned) return no(`${o.sym} is in the F&O ban period (market-wide position limit above 95%): no fresh positions allowed, only square-offs. No option call until it leaves the ban list.`);
     if (o.late) return no('Last hour of the session: theta decay is fastest and there is no time for the move. No fresh option buys today.');
     if (!o.L) return no(`The ${o.side === 'CE' ? 'bullish' : 'bearish'} rating has no valid entry/stop/target on the ${hz} chart yet.`);
     if (!ch || !ch.rows || !ch.rows.length) return no('No option prices available for this underlying right now.');
@@ -218,6 +220,8 @@
     const qAt = Math.max(ch.ts || 0, ch.liveAt || 0); // quote time from NSE's timestamp / the last mStock LTP overlay (not our fetch time)
     if (o.open && ch.src !== 'Model' && qAt > 0 && now - qAt > C.staleMin * 60e3) return no(`Option prices are stale (last quote ${new Date(qAt + 5.5 * 3600e3).toISOString().slice(11, 16)} IST, over ${C.staleMin} min old): not pricing a call off them. Refresh the chain.`);
     if (!(ch.lot > 0)) res.warn.push('Lot size unknown for this expiry (log in to mStock for the exchange contract list): check the lot before sizing.');
+    else { const lw = OC.lotWarn(o.sym, ch.exp, ch.lot); if (lw) res.warn.push(lw); }
+    { const cw = OC.calWarn(ch.exp); if (cw) res.warn.push(cw); }
     // ---- candidates: right side, priced, Greeks known, within ±12 strikes of ATM
     const near = ch.rows.filter(r => r[sd] && r[sd].ltp > 0 && r[sd].g && Math.abs(r.k - S) <= 12 * (an.step || S * 0.01));
     const depth = o.open !== false && ch.src !== 'Model' && ch.rows.some(q => (q.ce && q.ce.bid > 0) || (q.pe && q.pe.bid > 0));
@@ -270,37 +274,50 @@
     let conf = res.conv; const add = (d, t, w) => { conf += d; res.why.push({ t, w: d === 0 ? w || 0 : d }); };
     add(0, `${o.hzLabel || hz} rating: ${cp === 'CE' ? 'CALL' : 'PUT'} side ${res.conv}/100 (≥65 needed)`, 1);
     if (o.why && o.why.length) for (const w of o.why.slice(0, 2)) res.why.push({ t: w.t, w: w.w });
+    // Chain readings (PCR, OI walls, strike build-up) are CONTEXT ONLY: free historical OI does not exist for the 5-year walk-forward, so
+    // they cannot be shown to add an edge and do not move the confidence (they used to add +3/−4 … ±5). Icons show which way they lean.
     if (an.pcr != null) {
       const p = an.pcr, sup = dir > 0 ? p >= 1.1 : p <= 0.8, agst = dir > 0 ? p <= 0.7 : p >= 1.3;
-      if (sup) add(3, `PCR ${p.toFixed(2)}: ${dir > 0 ? 'put writers dominate (support below)' : 'call writers dominate (cap above)'}`);
-      else if (agst) add(-4, `PCR ${p.toFixed(2)} is against the trade`);
-      else add(0, `PCR ${p.toFixed(2)}: neutral`, 0);
+      add(0, `PCR ${p.toFixed(2)}: ${sup ? (dir > 0 ? 'put writers dominate (support below)' : 'call writers dominate (cap above)') : agst ? 'leans against the trade' : 'neutral'} (context, not scored)`, sup ? 1 : agst ? -1 : 0);
     }
     const wall = dir > 0 ? an.res : an.sup;
-    if (wall && (dir > 0 ? wall > S && wall < L.t1 : wall < S && wall > L.t1)) add(-5, `Biggest ${dir > 0 ? 'call' : 'put'} OI wall at ${wall} sits before Target 1 (${f2(r2(L.t1))}): expect selling ${dir > 0 ? 'pressure' : 'support'} there`);
-    else if (wall) add(2, `${dir > 0 ? 'Resistance (max call OI)' : 'Support (max put OI)'} at ${wall} is beyond Target 1`);
+    if (wall && (dir > 0 ? wall > S && wall < L.t1 : wall < S && wall > L.t1)) { add(0, `Biggest ${dir > 0 ? 'call' : 'put'} OI wall at ${wall} sits before Target 1 (${f2(r2(L.t1))}): expect ${dir > 0 ? 'selling pressure' : 'support'} there (context)`, -1); res.wallBeforeT1 = wall; }
+    else if (wall) add(0, `${dir > 0 ? 'Resistance (max call OI)' : 'Support (max put OI)'} at ${wall} is beyond Target 1 (context)`, 1);
     const opp = dir > 0 ? an.sup : an.res;
-    if (opp && Math.abs(opp - S) <= 2 * (an.step || 1)) add(2, `${dir > 0 ? 'Put' : 'Call'} OI cushion at ${opp}, close to spot`);
-    if (x.interp) { const good = x.interp === 'LB' || x.interp === 'SC', bad = x.interp === 'SB' || x.interp === 'LU'; add(good ? 3 : bad ? -3 : 0, `At ${K} ${cp}: ${OC.INTERP[x.interp]}${x.doi ? ` (ΔOI ${OC.cmp(x.doi)})` : ''}`); }
+    if (opp && Math.abs(opp - S) <= 2 * (an.step || 1)) add(0, `${dir > 0 ? 'Put' : 'Call'} OI cushion at ${opp}, close to spot (context)`, 1);
+    if (x.interp) { const good = x.interp === 'LB' || x.interp === 'SC', bad = x.interp === 'SB' || x.interp === 'LU'; add(0, `At ${K} ${cp}: ${OC.INTERP[x.interp]}${x.doi ? ` (ΔOI ${OC.cmp(x.doi)})` : ''} (context)`, good ? 1 : bad ? -1 : 0); }
+    if (ctx.fut && ctx.fut.b) add(0, `${o.sym} futures: ${OC.BUILD_TXT[ctx.fut.b]} (context)`, (ctx.fut.b === 'LB' || ctx.fut.b === 'SC') === (dir > 0) ? 1 : -1);
+    if (ctx.ivs && ctx.ivs.pct != null) add(0, `IV percentile ${Math.round(ctx.ivs.pct)} (rank ${Math.round(ctx.ivs.rank)}) over ${ctx.ivs.n} stored days: ${OC.ivLabel(ctx.ivs)}`, ctx.ivs.pct >= 80 ? -1 : ctx.ivs.pct <= 20 ? 1 : 0);
     // IV rich?
     const hv = ctx.hv, vix = ctx.vix, iv = x.iv || an.atmIV;
     let rich = false, richWhy = '';
     if (iv && an.atmIV && iv > an.atmIV * 1.2) { rich = true; richWhy = `strike IV ${(iv * 100).toFixed(1)}% is ${Math.round((iv / an.atmIV - 1) * 100)}% above ATM IV`; }
     if (iv && hv && iv / hv >= 1.35) { rich = true; richWhy = `IV ${(iv * 100).toFixed(1)}% vs ${(hv * 100).toFixed(1)}% realised (20-day)`; }
-    if (tune && tune.ivSpread != null && ctx.vixPct != null && ctx.vixPct > tune.ivSpread) { rich = true; richWhy = `India VIX is at its ${Math.round(ctx.vixPct)}th 1-year percentile (tuned limit ${tune.ivSpread})`; }
+    if (tune && tune.ivSpread != null && ctx.vixPct != null && ctx.vixPct > tune.ivSpread && tune.ivSpread > 0) { rich = true; richWhy = `India VIX is at its ${Math.round(ctx.vixPct)}th 1-year percentile (tuned limit ${tune.ivSpread})`; }
+    if (ctx.ivs && ctx.ivs.pct >= 90 && ctx.ivs.n >= 120) { rich = true; richWhy = `ATM IV at its ${Math.round(ctx.ivs.pct)}th percentile of ${ctx.ivs.n} stored days`; }
+    const spreadFirst = !!(tune && tune.ivSpread === 0); // research adopted "always a debit spread" (tested out-of-sample like every other exit)
     if (an.atmIV && vix && o.sym === 'NIFTY' && an.atmIV * 100 > vix * 1.25) { rich = true; richWhy = `ATM IV ${(an.atmIV * 100).toFixed(1)}% vs India VIX ${vix.toFixed(1)}`; }
     if (rich) add(-5, `IV is rich: ${richWhy}`);
     else if (iv) add(0, `IV ${(iv * 100).toFixed(1)}%${an.atmIV ? ` (ATM ${(an.atmIV * 100).toFixed(1)}%)` : ''}${hv ? ` · realised ${(hv * 100).toFixed(1)}%` : ''}: fair`, 0);
     res.rich = rich; res.conf = Math.round(clamp(conf, 0, 100));
-    // ---- debit spread when IV is rich: buy the picked strike, sell the strike at/just beyond Target 1
-    if (rich) {
+    // ---- debit spread (defined risk): the PRIMARY trade when IV is rich or the research adopted spreads; otherwise shown as the alternative
+    {
       const cands = ch.rows.filter(q => q[sd] && q[sd].ltp > 0 && (!depth || q[sd].bid > 0) && (dir > 0 ? q.k > K && q.k >= L.t1 : q.k < K && q.k <= L.t1)).sort((a, b) => dir * (a.k - b.k));
       const sr = cands[0] || ch.rows.filter(q => q[sd] && q[sd].ltp > 0 && (!depth || q[sd].bid > 0) && dir * (q.k - K) > 0).sort((a, b) => dir * (a.k - b.k))[1];
       if (sr) {
         const sx = sr[sd], buyPx = x.ask > 0 ? x.ask : E, sellPx = sx.bid > 0 ? sx.bid : sx.ltp, debit = r05(buyPx - sellPx), width = Math.abs(sr.k - K);
-        if (debit > 0 && width > debit) res.spread = { buyK: K, sellK: sr.k, buyPx: r05(buyPx), sellPx: r05(sellPx), sellKey: sx.key || null, debit, width, maxProfit: r2(width - debit), maxLoss: debit, maxProfitLot: r2((width - debit) * lot), maxLossLot: r2(debit * lot), be: K + dir * debit, rr: r2((width - debit) / debit) };
+        if (debit > 0 && width > debit) {
+          const sp = { buyK: K, sellK: sr.k, buyPx: r05(buyPx), sellPx: r05(sellPx), sellKey: sx.key || null, sellIv: sx.iv || null, debit, width, maxProfit: r2(width - debit), maxLoss: debit, maxProfitLot: r2((width - debit) * lot), maxLossLot: r2(debit * lot), be: K + dir * debit, rr: r2((width - debit) / debit) };
+          sp.pBE = OC.probBetween(S, dir > 0 ? sp.be : 0, dir > 0 ? Infinity : sp.be, an.atmIV || x.iv, M.T);
+          if (rich || spreadFirst) res.spread = sp; else res.alt = sp;
+          if (spreadFirst && !rich) add(0, 'Debit spread by default: the 5y backtest adopted defined-risk spreads for this index', 0);
+        }
       }
     }
+    // ---- breakeven at expiry and its probability; legs for the payoff / Greeks view (per unit; × lot in the UI)
+    res.pBE = OC.probBetween(S, dir > 0 ? res.be : 0, dir > 0 ? Infinity : res.be, an.atmIV || x.iv, M.T);
+    res.legs = res.spread ? [{ k: K, cp, q: 1, px: res.spread.buyPx, iv: x.iv }, { k: res.spread.sellK, cp, q: -1, px: res.spread.sellPx, iv: res.spread.sellIv || x.iv }] : [{ k: K, cp, q: 1, px: E, iv: x.iv }];
+    res.T = M.T;
     // ---- timing
     const m = ctx.mins != null ? ctx.mins : istParts(now).mins;
     if (hz === 'intraday') {
@@ -378,7 +395,7 @@
     return { tuned: OC.hasTuned(t), why: t.why || null, n: st.n, hit: st.hit, avgR: st.avgR, expPct: st.expPct, from: t.stats.from, to: t.stats.to, ci: st.ci95R || null, enabled: t.enabled !== false, ens: t.ens || null };
   };
   OC.tuneText = function (i) {
-    if (!i) return ''; if (!i.enabled) return `Calls switched off by the weekly 5y backtest: ${i.why || 'no after-cost edge out-of-sample'} (simulated premiums; re-tested every Sunday).`; const f = (x, d = 1) => (x >= 0 ? '+' : '') + x.toFixed(d);
+    if (!i) return ''; if (!i.enabled) return `Calls switched off by the weekly 5y backtest: ${i.why || 'no after-cost edge out-of-sample'} (simulated premiums; re-tested weekly on this phone).`; const f = (x, d = 1) => (x >= 0 ? '+' : '') + x.toFixed(d);
     return `${i.ens ? `${i.ens.k}-of-${i.ens.n} strategy vote adopted on 5y data` : i.tuned ? 'Tuned on 5y data' : 'Defaults checked on 5y data (nothing beat them)'} · backtest out-of-sample (simulated premiums, after costs): ${f(i.expPct)}% per trade, avg ${f(i.avgR, 2)}R, hit ${Math.round(i.hit)}% over ${i.n} trades. Not a live track record.`;
   };
   // stock F&O gate from the same file: which side the research found an edge on
@@ -394,9 +411,11 @@
   //     card shows exactly the vote the research measured). Each strategy gives 'CE' | 'PE' | null (no trade) at the close of the
   //     last completed bar i, for an entry at the next open. Missing inputs (no VIX / no US / no FX data) → that strategy abstains.
   // ======================================================================================================
-  OC.STRATS = ['engine', 'trend', 'donch', 'mr', 'vol', 'gap', 'dow', 'rs', 'us', 'macro'];
-  OC.STRAT_LBL = { engine: 'Engine score', trend: 'EMA20/50+ADX trend', donch: 'Donchian-20 breakout', mr: 'RSI(2)/%B mean reversion', vol: 'VIX regime', gap: 'Opening gap', dow: 'Weekday/expiry seasonality', rs: 'Bank vs index strength', us: 'US overnight (S&P 500)', macro: 'USDINR + Brent' };
-  OC.STRAT_K = { adxTrend: 20, adxRange: 20, rsiLo: 10, rsiHi: 90, vixLoPct: 60, vixHiPct: 70, vixChg: 0.05, z: 1 };
+  // 'pcr' and 'oi' need daily F&O history (NSE F&O bhavcopy → LDB doc 'fno_hist'); without it they abstain, so they can only enter the vote
+  // after the walk-forward has measured them on enough TRAIN days (no free historical OI before that: live context only).
+  OC.STRATS = ['engine', 'trend', 'donch', 'mr', 'vol', 'gap', 'dow', 'rs', 'us', 'macro', 'pcr', 'oi'];
+  OC.STRAT_LBL = { engine: 'Engine score', trend: 'EMA20/50+ADX trend', donch: 'Donchian-20 breakout', mr: 'RSI(2)/%B mean reversion', vol: 'VIX regime', gap: 'Opening gap', dow: 'Weekday/expiry seasonality', rs: 'Bank vs index strength', us: 'US overnight (S&P 500)', macro: 'USDINR + Brent', pcr: 'PCR (OI) extreme', oi: 'Futures OI build-up' };
+  OC.STRAT_K = { adxTrend: 20, adxRange: 20, rsiLo: 10, rsiHi: 90, vixLoPct: 60, vixHiPct: 70, vixChg: 0.05, z: 1, pcrWin: 20, oiPx: 0.001, oiChg: 0.01 };
   // index of the last bar with day ≤ d (strict: < d) in a {day[], c[]} series, −1 if none
   OC.idxAt = function (s, d, strict) {
     if (!s || !s.day || !s.day.length) return -1; let lo = 0, hi = s.day.length - 1, r = -1;
@@ -422,6 +441,18 @@
     if (X.us && X.entryDay) { const j = OC.idxAt(X.us, X.entryDay, true); if (j >= 22) { const r = []; for (let q = j - 20; q < j; q++) r.push(lnr(X.us.c, q, 1)); const sd = sdOf(r.filter(isFinite)); F.usZ = sd > 0 ? lnr(X.us.c, j, 1) / sd : NaN; F.usDay = X.us.day[j]; } }
     if (X.fx) F.fxZ = zRet(X.fx, OC.idxAt(X.fx, day), 5, 60);
     if (X.crude) F.crZ = zRet(X.crude, OC.idxAt(X.crude, day), 5, 60);
+    // F&O history (X.foh = {day[], pcr[], futOI[]}, one row per session from the EOD bhavcopy / the post-close chain snapshot): only a row
+    // dated exactly on the signal day counts (stale history must not vote)
+    if (X.foh && X.foh.day) {
+      const j = OC.idxAt(X.foh, day), K = OC.STRAT_K;
+      if (j >= 0 && X.foh.day[j] === day) {
+        const w = []; for (let q = Math.max(0, j - K.pcrWin); q < j; q++) if (X.foh.pcr[q] > 0) w.push(X.foh.pcr[q]);
+        const sd = sdOf(w), m = w.length ? w.reduce((a, b) => a + b, 0) / w.length : NaN;
+        if (w.length >= 15 && sd > 0 && X.foh.pcr[j] > 0) F.pcrZ = (X.foh.pcr[j] - m) / sd;
+        const o1 = X.foh.futOI && X.foh.futOI[j], o0 = j >= 1 && X.foh.day[j - 1] && X.foh.futOI ? X.foh.futOI[j - 1] : null;
+        if (o1 > 0 && o0 > 0 && i >= 1 && D.c[i - 1] > 0) F.oiB = OC.futBuildup(D.c[i] / D.c[i - 1] - 1, o1 / o0 - 1);
+      }
+    }
     return F;
   };
   // sc: per-index strategy config from the research ({gap:{mode:'cont'|'fade', thr}, dow:{d1..d5, xd: 'CE'|'PE'}}); absent → defaults / abstain
@@ -437,6 +468,9 @@
     v.rs = fin(F.rsZ) ? (F.rsZ > K.z ? 'CE' : F.rsZ < -K.z ? 'PE' : null) : null;
     v.us = fin(F.usZ) ? (F.usZ > K.z ? 'CE' : F.usZ < -K.z ? 'PE' : null) : null;
     const m = (fin(F.fxZ) ? (F.fxZ > K.z ? -1 : F.fxZ < -K.z ? 1 : 0) : 0) + (fin(F.crZ) ? (F.crZ > K.z ? -1 : F.crZ < -K.z ? 1 : 0) : 0); v.macro = sd(m);
+    // PCR extreme: direction chosen on TRAIN by the research (sc.pcr.mode); no research choice → abstain (untested = no vote)
+    v.pcr = sc.pcr && fin(F.pcrZ) && Math.abs(F.pcrZ) > K.z ? sd(Math.sign(F.pcrZ) * (sc.pcr.mode === 'contra' ? -1 : 1)) : null;
+    v.oi = F.oiB === 'LB' ? 'CE' : F.oiB === 'SB' ? 'PE' : null; // long build-up → calls, short build-up → puts; covering / unwinding abstain
     return v;
   };
   // k-of-N vote among the ensemble members (strategies with a positive TRAIN edge). ens = {members[], k, vixVeto}
@@ -464,6 +498,167 @@
   // index → exact strike grid (never an off-grid strike); stocks without a known step → caller's step
   OC.roundStrike = function (und, px, step) { const s = step || ({ NIFTY: 50, BANKNIFTY: 100, FINNIFTY: 50, MIDCPNIFTY: 25, SENSEX: 100, BANKEX: 100, NIFTYNXT50: 100 })[und] || 50; return Math.round(px / s) * s; };
 
+  // ======================================================================================================
+  // 3d. Exchange calendar 2025–2027 (weekday trading holidays; NSE and BSE equity derivatives use the same list) + lot sizes
+  //     2027: NSE circular 179/2026 (NSE/FAOP/78112, 22-Dec-2026) and BSE's 2027 notice (same 10 weekdays). Beyond OC.CAL_KNOWN_TO the
+  //     app warns that expiry dates may move (holidays not published yet).
+  // ======================================================================================================
+  OC.HOL = new Set([
+    '2025-02-26', '2025-03-14', '2025-03-31', '2025-04-10', '2025-04-14', '2025-04-18', '2025-05-01', '2025-08-15', '2025-08-27', '2025-10-02', '2025-10-21', '2025-10-22', '2025-11-05', '2025-12-25',
+    '2026-01-15', '2026-01-26', '2026-03-03', '2026-03-26', '2026-03-31', '2026-04-03', '2026-04-14', '2026-05-01', '2026-05-28', '2026-06-26', '2026-09-14', '2026-10-02', '2026-10-20', '2026-11-10', '2026-11-24', '2026-12-25',
+    '2027-01-26', '2027-03-10', '2027-03-22', '2027-03-26', '2027-04-14', '2027-04-15', '2027-04-19', '2027-05-17', '2027-06-16', '2027-10-29']); // 29-Oct-2027 Diwali: regular session closed (Muhurat session only)
+  OC.CAL_KNOWN_TO = '2027-12-31';
+  OC.calWarn = d => d && d > OC.CAL_KNOWN_TO ? `Exchange holidays after ${OC.CAL_KNOWN_TO.slice(0, 4)} are not published yet: the ${d} expiry date may still move. Check the exchange contract list.` : null;
+  // expiry list using the app's calendar rules (www/paper.js) with the 2025–2027 holiday list applied (works even where Paper.HOLIDAYS is older)
+  OC.expiries = function (und, from, n = 4, extra) {
+    const PP = isNode ? require('./paper.js') : root.Paper; if (!PP || !PP.expiries) return [];
+    const x = new Set(OC.HOL); if (extra) for (const d of extra) x.add(d); return PP.expiries(und, from, n, x);
+  };
+  // index lot sizes with their effective dates (NSE revision effective 30-Dec-2025); stocks: from the exchange contract list
+  OC.LOT_HIST = { NIFTY: [['2025-12-30', 65], ['2000-01-01', 75]], BANKNIFTY: [['2025-12-30', 30], ['2000-01-01', 35]], FINNIFTY: [['2025-12-30', 60], ['2000-01-01', 65]], MIDCPNIFTY: [['2025-12-30', 120], ['2000-01-01', 140]], NIFTYNXT50: [['2000-01-01', 25]], SENSEX: [['2000-01-01', 20]], BANKEX: [['2000-01-01', 30]] };
+  OC.lotOn = (und, day) => { const h = OC.LOT_HIST[und]; if (!h) return 0; const r = h.find(x => day >= x[0]); return r ? r[1] : 0; };
+  // contract lot (exchange list) vs the table → a warning when they differ (lot revisions happen ~twice a year)
+  OC.lotWarn = (und, day, lot) => { const t = OC.lotOn(und, day); return t && lot > 0 && lot !== t ? `Lot size ${lot} from the exchange contract list differs from the app's table (${t}): a lot-size revision applies to this expiry, sizing uses ${lot}.` : null; };
+
+  // ======================================================================================================
+  // 3e. Pro option analytics (Sensibull / Opstra style), pure. Measured history ⇒ context; nothing here changes a call's side.
+  // ======================================================================================================
+  // futures (or any instrument) OI build-up from the price change and the OI change (fractions); tiny moves → '' (no reading)
+  OC.futBuildup = (dPx, dOI, k = OC.STRAT_K) => !isFinite(dPx) || !isFinite(dOI) || Math.abs(dPx) < k.oiPx || Math.abs(dOI) < k.oiChg ? '' : OC.interpret(dPx, dOI);
+  OC.BUILD_TXT = { LB: 'Long build-up: price ↑ with OI ↑ (fresh longs)', SB: 'Short build-up: price ↓ with OI ↑ (fresh shorts)', SC: 'Short covering: price ↑ with OI ↓', LU: 'Long unwinding: price ↓ with OI ↓' };
+  // top-n OI walls each side (resistance = call OI, support = put OI), strikes within ±`span` steps of spot
+  OC.walls = function (ch, n = 3, span = 15) {
+    const an = ch.an || {}, st = an.step || 0, R = ch.rows.filter(r => !st || Math.abs(r.k - ch.spot) <= span * st);
+    const top = sd => R.filter(r => r[sd] && r[sd].oi > 0).sort((a, b) => b[sd].oi - a[sd].oi).slice(0, n).map(r => ({ k: r.k, oi: r[sd].oi, doi: r[sd].doi || 0 }));
+    return { res: top('ce').sort((a, b) => a.k - b.k), sup: top('pe').sort((a, b) => b.k - a.k) };
+  };
+  // OI build-up summary near the money: |ΔOI|-weighted share of each reading per side (who is active today)
+  OC.buildupSummary = function (ch, span = 10) {
+    const an = ch.an || {}, st = an.step || 0, o = { ce: { LB: 0, SB: 0, SC: 0, LU: 0 }, pe: { LB: 0, SB: 0, SC: 0, LU: 0 } };
+    let any = false;
+    for (const r of ch.rows) { if (st && Math.abs(r.k - ch.spot) > span * st) continue; for (const sd of ['ce', 'pe']) { const x = r[sd]; if (x && x.interp && x.doi) { o[sd][x.interp] += Math.abs(x.doi); any = true; } } }
+    if (!any) return null;
+    const dom = sd => { const t = o[sd], k = Object.keys(t).sort((a, b) => t[b] - t[a])[0], tot = Object.values(t).reduce((a, b) => a + b, 0); return t[k] > 0 ? { k, share: t[k] / tot } : null; };
+    const c = dom('ce'), p = dom('pe');
+    // call writers (CE SB) + put writers (PE SB) read as range; CE SB alone = cap above, PE SB alone = floor below
+    return { ce: o.ce, pe: o.pe, ceDom: c, peDom: p, text: `Calls: ${c ? OC.INTERP[c.k] + ' (' + Math.round(c.share * 100) + '%)' : '–'} · Puts: ${p ? OC.INTERP[p.k] + ' (' + Math.round(p.share * 100) + '%)' : '–'}` };
+  };
+  // IV rank / percentile of `cur` against a history of daily ATM IVs (needs ≥ 20 days; full meaning at ~250)
+  OC.ivStats = function (hist, cur) {
+    const h = (hist || []).filter(v => v > 0).slice(-252), n = h.length; if (!(cur > 0) || n < 20) return { n, cur: cur || null };
+    const mn = Math.min(...h), mx = Math.max(...h), below = h.filter(v => v < cur).length;
+    return { n, cur, min: mn, max: mx, rank: mx > mn ? clamp((cur - mn) / (mx - mn) * 100, 0, 100) : 50, pct: below / n * 100 };
+  };
+  OC.ivLabel = s => !s || s.pct == null ? null : s.pct >= 80 ? 'IV high: options expensive, prefer spreads' : s.pct <= 20 ? 'IV low: options cheap, buying is fairer' : 'IV normal';
+  // PCR trend from the daily history (last 5 / 20 sessions) and today's z-score (context only)
+  OC.pcrStats = function (hist, cur) {
+    const h = (hist || []).filter(v => v > 0), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, w = h.slice(-20), sd = sdOf(w);
+    return { n: h.length, avg5: avg(h.slice(-5)), avg20: avg(w), z: cur > 0 && w.length >= 15 && sd > 0 ? (cur - avg(w)) / sd : null };
+  };
+  // lognormal probability that spot ends between lo and hi at T (risk-neutral, zero drift; for display)
+  OC.probBetween = function (S, lo, hi, iv, T) {
+    if (!(S > 0) || !(iv > 0) || !(T > 0)) return null; const sq = iv * Math.sqrt(T), z = x => x > 0 ? (Math.log(x / S) + sq * sq / 2) / sq : -Infinity;
+    return clamp(ncdf(hi === Infinity ? Infinity : z(hi)) - ncdf(z(lo)), 0, 1);
+  };
+  // expected move: straddle (market's expected |move| to expiry) and the 1σ range from ATM IV, with the chance of staying inside
+  OC.expMove = function (ch) {
+    const an = ch.an || {}, S0 = ch.spot, T = ch.T || OC.tYears(ch.exp); if (!(S0 > 0)) return null;
+    const sig = an.atmIV && T > 0 ? S0 * an.atmIV * Math.sqrt(T) : null, str = an.straddle || null;
+    return { straddle: str, sig, lo: sig ? S0 - sig : null, hi: sig ? S0 + sig : null, pIn: sig ? OC.probBetween(S0, S0 - sig, S0 + sig, an.atmIV, T) : null, pStr: str && an.atmIV ? OC.probBetween(S0, S0 - str, S0 + str, an.atmIV, T) : null };
+  };
+  // one daily snapshot of a chain (nearest expiry) for the LDB history doc 'fno_hist'
+  OC.snapOf = function (ch, fut) {
+    const an = ch.an || {}, r = x => x == null || !isFinite(x) ? null : Math.round(x * 1e4) / 1e4;
+    return { exp: ch.exp, spot: r(ch.spot), pcr: r(an.pcr), pcrV: r(an.pcrVol), ceOI: an.ceOI || null, peOI: an.peOI || null, mp: an.maxPain, atmIV: r(an.atmIV), strd: r(an.straddle), res: an.res, sup: an.sup,
+      futOI: fut && fut.oi > 0 ? fut.oi : null, futPx: fut && fut.px > 0 ? fut.px : null, futDoi: fut && isFinite(fut.doi) ? fut.doi : null, lot: ch.lot || null, src: /NSE/.test(ch.src) ? 'chain' : ch.src === 'mStock' ? 'mstock' : 'model', t: ch.ts || ch.at || null };
+  };
+  // merge a snapshot into the history doc {v:1, und:{NIFTY:{'YYYY-MM-DD': rec}}}; keeps ≤ maxDays per underlying; a 'bhav' row (official EOD)
+  // is never overwritten by a live chain row, a live row is replaced by a later one of the same day
+  OC.histPut = function (doc, und, day, rec, maxDays = 800) {
+    doc = doc && doc.und ? doc : { v: 1, und: {} }; const u = doc.und[und] = doc.und[und] || {}, old = u[day];
+    if (old && old.src === 'bhav' && rec.src !== 'bhav') { for (const k in rec) if (old[k] == null && rec[k] != null) old[k] = rec[k]; return doc; }
+    u[day] = old && rec.src !== 'bhav' ? Object.assign({}, old, Object.fromEntries(Object.entries(rec).filter(([, v]) => v != null))) : rec;
+    const days = Object.keys(u).sort(); for (let i = 0; i < days.length - maxDays; i++) delete u[days[i]];
+    return doc;
+  };
+  // history doc → aligned arrays per underlying (research + IV percentile); before `upTo` only (exclusive) when given
+  OC.histSeries = function (doc, und, upTo) {
+    const u = doc && doc.und && doc.und[und]; if (!u) return null;
+    const days = Object.keys(u).sort().filter(d => !upTo || d < upTo); if (!days.length) return null;
+    return { day: days, pcr: days.map(d => u[d].pcr || null), futOI: days.map(d => u[d].futOI || null), atmIV: days.map(d => u[d].atmIV || null), spot: days.map(d => u[d].spot || null), src: days.map(d => u[d].src || null) };
+  };
+  OC.histAll = doc => { const o = {}; if (doc && doc.und) for (const u in doc.und) { const s = OC.histSeries(doc, u); if (s) o[u] = s; } return o; };
+
+  // ---- multi-leg positions: legs = [{k, cp:'CE'|'PE', q: +1 buy / −1 sell (lots), px (entry premium), iv}], all on one expiry
+  OC.legsValue = function (legs, S, T, r = OC.RF) { let v = 0; for (const L of legs) v += L.q * OC.bs(S, L.k, T, L.iv || 0.15, L.cp, r).p; return v; };
+  OC.legsGreeks = function (legs, S, T) {
+    const g = { delta: 0, gamma: 0, theta: 0, vega: 0 };
+    for (const L of legs) { const b = OC.bs(S, L.k, T, L.iv || 0.15, L.cp); for (const k in g) g[k] += L.q * b[k]; }
+    return g;
+  };
+  // payoff per unit (multiply by lot): at expiry and today (Black-Scholes at the legs' IVs, T years left); breakevens, max profit / loss
+  OC.payoff = function (legs, S0, T, span, n = 80) {
+    const cost = legs.reduce((a, L) => a + L.q * L.px, 0), lo = Math.max(0.01, S0 - span), hi = S0 + span, pts = [];
+    const exp = s => legs.reduce((a, L) => a + L.q * Math.max(0, L.cp === 'CE' ? s - L.k : L.k - s), 0) - cost;
+    for (let i = 0; i <= n; i++) { const s = lo + (hi - lo) * i / n; pts.push({ s, exp: exp(s), now: T > 0 ? OC.legsValue(legs, s, T) - cost : exp(s) }); }
+    const be = []; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((a.exp < 0) !== (b.exp < 0) && b.exp !== a.exp) be.push(a.s + (b.s - a.s) * (0 - a.exp) / (b.exp - a.exp)); }
+    const ks = [...new Set(legs.map(L => L.k))], probe = [0.01, ...ks, S0 * 10].map(exp), slopeHi = legs.reduce((a, L) => a + (L.cp === 'CE' ? L.q : 0), 0);
+    return { pts, be, cost, maxProfit: slopeHi > 0 ? Infinity : Math.max(...probe), maxLoss: slopeHi < 0 ? -Infinity : Math.min(...probe) }; // spot ≥ 0: only the upside can be unbounded
+  };
+
+  // ---- NSE F&O bhavcopy (UDiFF CSV, inside BhavCopy_NSE_FO_0_0_0_YYYYMMDD_F_0000.csv.zip) → one history row per underlying.
+  // Columns used (by header name): TradDt, FinInstrmTp (IDF/STF futures, IDO/STO options), TckrSymb, XpryDt, StrkPric, OptnTp, ClsPric,
+  // SttlmPric, UndrlygPric, OpnIntrst, ChngInOpnIntrst, TtlTradgVol, NewBrdLotQty. PCR = all-expiry put OI / call OI; max pain, ATM IV and
+  // straddle from the nearest expiry; futOI = OI summed over all futures expiries (roll-over neutral); lot from the near future.
+  OC.bhavUrl = day => `https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_${day.replace(/-/g, '')}_F_0000.csv.zip`;
+  OC.parseFoBhav = function (csv, only) {
+    const lines = String(csv).split(/\r?\n/).filter(Boolean); if (lines.length < 2) return null;
+    const H = lines[0].split(',').map(h => h.trim()), ix = n => H.indexOf(n), c = { d: ix('TradDt'), tp: ix('FinInstrmTp'), sym: ix('TckrSymb'), x: ix('XpryDt'), k: ix('StrkPric'), o: ix('OptnTp'), cl: ix('ClsPric'), st: ix('SttlmPric'), u: ix('UndrlygPric'), oi: ix('OpnIntrst'), doi: ix('ChngInOpnIntrst'), v: ix('TtlTradgVol'), lot: ix('NewBrdLotQty') };
+    if (c.sym < 0 || c.tp < 0 || c.oi < 0) return null;
+    const want = only ? new Set(only) : null, U = new Map(); let day = null;
+    for (let i = 1; i < lines.length; i++) {
+      const f = lines[i].split(','), sym = (f[c.sym] || '').trim(); if (!sym || (want && !want.has(sym))) continue;
+      const tp = f[c.tp], u = U.get(sym) || { fut: [], opt: new Map(), ceOI: 0, peOI: 0, ceV: 0, peV: 0, spot: 0 }; U.set(sym, u); if (!day && c.d >= 0) day = f[c.d];
+      const oi = +f[c.oi] || 0, exp = (f[c.x] || '').slice(0, 10), px = +f[c.cl] > 0 ? +f[c.cl] : +f[c.st] || 0, spot = c.u >= 0 ? +f[c.u] : 0; if (spot > 0) u.spot = spot;
+      if (tp === 'IDF' || tp === 'STF') u.fut.push({ exp, oi, doi: +f[c.doi] || 0, px, lot: c.lot >= 0 ? +f[c.lot] || 0 : 0 });
+      else if (tp === 'IDO' || tp === 'STO') {
+        const cp = f[c.o], k = +f[c.k], v = c.v >= 0 ? +f[c.v] || 0 : 0; if (!(k > 0) || (cp !== 'CE' && cp !== 'PE')) continue;
+        if (cp === 'CE') { u.ceOI += oi; u.ceV += v; } else { u.peOI += oi; u.peV += v; }
+        if (!u.opt.has(exp)) u.opt.set(exp, new Map()); const m = u.opt.get(exp), row = m.get(k) || { k, ce: null, pe: null }; row[cp === 'CE' ? 'ce' : 'pe'] = { oi, ltp: px }; m.set(k, row);
+      }
+    }
+    if (!day) return null;
+    const iso = /^\d{4}-\d{2}-\d{2}/.test(day) ? day.slice(0, 10) : OC.fromNse(day) || day, out = { day: iso, und: {} };
+    for (const [sym, u] of U) {
+      const fs = u.fut.sort((a, b) => a.exp < b.exp ? -1 : 1), near = fs[0] || null, futOI = fs.reduce((a, x) => a + x.oi, 0);
+      const exps = [...u.opt.keys()].filter(e => e >= iso).sort(), e0 = exps.find(e => e > iso) || exps[0]; // nearest not expiring today
+      const rec = { src: 'bhav', pcr: u.ceOI > 0 ? Math.round(u.peOI / u.ceOI * 1e4) / 1e4 : null, pcrV: u.ceV > 0 ? Math.round(u.peV / u.ceV * 1e4) / 1e4 : null, ceOI: u.ceOI || null, peOI: u.peOI || null,
+        futOI: futOI || null, futPx: near ? near.px : null, futDoi: fs.reduce((a, x) => a + x.doi, 0) || null, lot: near && near.lot ? near.lot : null, spot: u.spot || null, exp: e0 || null };
+      if (e0 && u.spot > 0) {
+        const rows = [...u.opt.get(e0).values()].sort((a, b) => a.k - b.k), ch = { exp: e0, spot: u.spot, rows };
+        const T = Math.max(OC.tYears(e0, Date.parse(iso + 'T15:30:00+05:30')), 0.5 / 365); ch.T = T;
+        for (const r of rows) for (const cp of ['CE', 'PE']) { const x = r[cp.toLowerCase()]; if (x) { x.iv = x.ltp > 0 ? OC.iv(x.ltp, u.spot, r.k, T, cp) : null; x.g = null; } }
+        const an = OC.analytics(ch); rec.mp = an.maxPain; rec.atmIV = an.atmIV ? Math.round(an.atmIV * 1e4) / 1e4 : null; rec.strd = an.straddle; rec.res = an.res; rec.sup = an.sup;
+      }
+      out.und[sym] = rec;
+    }
+    return out;
+  };
+  // first file of a ZIP (stored or deflate) → Uint8Array; uses DecompressionStream('deflate-raw') (Android WebView ≥ 103, Node ≥ 18)
+  OC.unzipFirst = async function (buf) {
+    const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    if (dv.getUint32(0, true) !== 0x04034b50) throw new Error('not a zip file');
+    const method = dv.getUint16(8, true), flags = dv.getUint16(6, true), nl = dv.getUint16(26, true), xl = dv.getUint16(28, true), start = 30 + nl + xl;
+    let size = dv.getUint32(18, true);
+    if ((flags & 8) || !size) { // sizes in the central directory
+      let e = b.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip: no directory');
+      const cd = dv.getUint32(e + 16, true); size = dv.getUint32(cd + 20, true);
+    }
+    const data = b.subarray(start, start + size); if (method === 0) return data; if (method !== 8) throw new Error('zip: method ' + method);
+    const ds = new DecompressionStream('deflate-raw'), out = new Response(new Blob([data]).stream().pipeThrough(ds));
+    return new Uint8Array(await out.arrayBuffer());
+  };
+
   // HV20 (annualised, close-to-close) from a daily close series
   OC.hv = function (c, n = 20) {
     if (!c || c.length < n + 2) return null; const r = [];
@@ -472,7 +667,24 @@
     return Math.sqrt(v * 252);
   };
 
+  // NSE /api/quote-derivative?symbol=X reply → near-month future {exp, px, chg (₹), pchg, oi, doi (contracts), b (build-up)} or null
+  OC.parseQuoteDerivative = function (d) {
+    const L = (d && (d.stocks || d.data)) || [], num = v => { const n = typeof v === 'string' ? parseFloat(v.replace(/,/g, '')) : +v; return isFinite(n) ? n : 0; }, F = [];
+    for (const x of L) {
+      const m = x.metadata || x, t = x.marketDeptOrderBook && x.marketDeptOrderBook.tradeInfo || x.tradeInfo || {};
+      if (!/futures/i.test(m.instrumentType || '')) continue;
+      const exp = OC.fromNse(m.expiryDate); if (!exp) continue;
+      F.push({ exp, px: num(m.lastPrice), chg: num(m.change), pchg: num(m.pChange), oi: num(t.openInterest), doi: num(t.changeinOpenInterest), vol: num(m.numberOfContractsTraded) });
+    }
+    if (!F.length) return null; F.sort((a, b) => a.exp < b.exp ? -1 : 1);
+    const f = F[0], prevPx = f.px - f.chg, prevOI = f.oi - f.doi;
+    f.b = prevPx > 0 && prevOI > 0 ? OC.futBuildup(f.chg / prevPx, f.doi / prevOI) : ''; f.all = F; f.oiAll = F.reduce((a, x) => a + x.oi, 0);
+    return f;
+  };
+
   if (isNode) { module.exports = OC; return; }
+  // Web Worker (www/fno-worker.js): pure maths only, no DOM / storage / network
+  if (typeof document === 'undefined') { root.OC = OC; return; }
 
   // ======================================================================================================
   // 4. Data: NSE (native HTTP + cookies), mStock overlay / fallback, model fallback
@@ -659,7 +871,7 @@
   function modelExpiries(und) {
     const P = root.Paper; if (!P || !P.expiries) return [];
     const today = istParts().day, u = OC.isIndex(und) ? und : 'STOCK';
-    return P.expiries(u === 'STOCK' ? 'BANKNIFTY' : u, today, 3).filter(e => e > today || istParts().mins < 930); // stocks: monthly, last Tuesday (same rule as BANKNIFTY)
+    return OC.expiries(u === 'STOCK' ? 'BANKNIFTY' : u, today, 3).filter(e => e > today || istParts().mins < 930); // stocks: monthly, last Tuesday (same rule as BANKNIFTY)
   }
 
   // MAIN: full chain for one underlying + expiry (exp null → nearest). Returns
@@ -707,16 +919,18 @@
   // professional call for an indexOption() result: chain on the right expiry → buildCall
   OC.callFor = async function (o) {
     if (!o.side) return { call: OC.buildCall(o, null), ch: null };
+    if (!OC.isIndex(o.sym) && await OC.banned(o.sym)) return { call: OC.buildCall(Object.assign({}, o, { banned: true }), null), ch: null };
     const hz = o.hzKey === 'intraday' ? 'intraday' : 'swing';
     let ch = await OC.get(o.sym);
     const want = OC.pickExpiry(ch.expiries, hz, Date.now(), o.tp ? OC.cfgFor(o.tp) : null);
     if (want && want !== ch.exp) ch = await OC.get(o.sym, want);
     const [hv, vix] = await Promise.all([OC.hvOf(o.sym), o.sym === 'NIFTY' ? vixNow() : null]);
-    const tp = o.tp || null, ctx = { hv, vix };
+    const tp = o.tp || null, ctx = { hv, vix }, pc = await OC.proCtx(o.sym, ch).catch(() => null);
+    if (pc) { ctx.ivs = pc.ivs; ctx.fut = pc.fut; }
     if (tp) { ctx.cfg = OC.cfgFor(tp); ctx.tune = tp; ctx.atr = o.atr || null; ctx.vixPct = o.vixPct != null ? o.vixPct : null; ctx.tuned = OC.tuneInfo(tp); }
     const call = OC.buildCall(o, ch, ctx);
     if (ch.exp !== ch.expiries[0]) call.expWhy = `Nearest expiry ${ch.expiries[0]} has fewer than ${(ctx.cfg || OC.CFG).minDaysLeft[hz]} trading days left: using the next one.`;
-    call.ctx = { hv, vix };
+    call.ctx = { hv, vix }; call.pro = pc;
     return { call, ch };
   };
 
@@ -736,23 +950,148 @@
     const p = istParts(); let entryDay = p.day; if (!c.open && (p.mins >= 555 || !OC.isTradingDay(entryDay))) { do entryDay = addDay(entryDay, 1); while (!OC.isTradingDay(entryDay)); }
     const usOpen = typeof marketOpen === 'function' && marketOpen('US'); // eslint-disable-line no-undef
     const [vix, bank, base, us, fx, crude] = await Promise.all([dailySeries('^INDIAVIX', '2y'), dailySeries(ys('BANKNIFTY'), '1y'), dailySeries(ys(und === 'BANKNIFTY' ? 'NIFTY' : und), '1y'), dailySeries('^GSPC', '3mo', usOpen), dailySeries('INR=X', '1y'), dailySeries('BZ=F', '1y')]);
-    const X = { entryOpen: c.open ? D.o[n - 1] : null, entryDay, engine: c.side || null, vix, bank, base, us, fx, crude, isExpDay: !!(root.Paper && Paper.expiries && Paper.expiries(und, entryDay, 1)[0] === entryDay) };
+    const X = { entryOpen: c.open ? D.o[n - 1] : null, entryDay, engine: c.side || null, vix, bank, base, us, fx, crude, isExpDay: OC.expiries(und, entryDay, 1)[0] === entryDay };
     const F = OC.stratFeat(D, c.I, bi, X), votes = OC.stratVotes(F, m.cfg || {}), r = OC.ensSide(votes, m.ens, F);
     r.adopted = !!m.ens.adopted; r.votes = votes; r.F = { vix: F.vix, vixPct: F.vixPct, gapAtr: F.gapAtr, usDay: F.usDay }; r.missing = [!vix && 'India VIX', !us && 'S&P 500', !fx && 'USDINR', !crude && 'Brent'].filter(Boolean);
     return r;
   };
 
-  // tuned parameters: cached copy first (instant), then refreshed from GitHub (same pattern as morning.js; CSP already allows raw.githubusercontent.com)
+  // ======================================================================================================
+  // 5. Tuned parameters — phone first, never GitHub: (1) LDB doc 'fno_params' written by the on-phone weekly research (www/fno-worker.js),
+  //    (2) the copy bundled in the APK (www/fno_params.json, copied from data/ at build time), (3) the last good copy in localStorage.
+  //    The NEWEST by generatedAt wins, so a fresh phone run beats the bundled file and a newer APK beats a stale phone run.
+  // ======================================================================================================
   root.FNO_PARAMS = store_.get('fnoParams', null);
+  const ldb = () => root.LDB && typeof LDB.getDoc === 'function' ? LDB : null;
+  const newer = (a, b) => !a ? b : !b ? a : String(b.generatedAt || '') > String(a.generatedAt || '') ? b : a;
   OC.loadParams = async function () {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return root.FNO_PARAMS;
-      const r = await fetch('https://raw.githubusercontent.com/kritish-narula/daytrader-desk/main/data/fno_params.json?v=' + Math.floor(Date.now() / 3600e3), { cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
-      if (j && j.index) { root.FNO_PARAMS = j; store_.set('fnoParams', j); }
-    } catch (e) {}
+    let best = root.FNO_PARAMS && root.FNO_PARAMS.index ? root.FNO_PARAMS : null;
+    try { const L = ldb(); if (L) { if (L.ready) await L.ready(); const j = await L.getDoc('fno_params'); if (j && j.index) best = newer(best, Object.assign({ source: 'phone' }, j)); } } catch (e) {}
+    try { const r = await fetch('fno_params.json', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j && j.index) best = newer(best, Object.assign({ source: 'bundled' }, j)); } } catch (e) {}
+    if (best) { root.FNO_PARAMS = best; store_.set('fnoParams', best); }
     return root.FNO_PARAMS;
   };
+  OC.paramsInfo = () => { const P = root.FNO_PARAMS; return P ? { at: P.generatedAt, source: P.source || 'bundled', ageDays: P.generatedAt ? (Date.now() - Date.parse(P.generatedAt)) / 864e5 : null } : null; };
+
+  // ======================================================================================================
+  // 6. F&O ban list (agent A: LDB doc 'fo_ban' + Local.isBanned(sym)); fallback reads the doc directly
+  // ======================================================================================================
+  let banSet = null;
+  OC.refreshBan = async function () { try { const L = ldb(); const d = L && await L.getDoc('fo_ban'); const list = Array.isArray(d) ? d : d && (d.syms || d.list || d.symbols) || []; banSet = new Set(list.map(x => String(x).toUpperCase())); } catch (e) {} return banSet; };
+  // synchronous check for list filters (Local.isBanned when it answers synchronously, else the cached 'fo_ban' doc)
+  OC.bannedSync = function (sym) { try { if (root.Local && typeof Local.isBanned === 'function') { const b = Local.isBanned(sym); if (b === true || b === false) return b; } } catch (e) {} return !!(banSet && banSet.has(String(sym).toUpperCase())); };
+  OC.refreshBan();
+  OC.banned = async function (sym) {
+    try {
+      if (root.Local && typeof Local.isBanned === 'function') return !!(await Local.isBanned(sym));
+      const L = ldb(); if (!L) return false; const d = await L.getDoc('fo_ban'); const list = Array.isArray(d) ? d : d && (d.syms || d.list || d.symbols) || [];
+      return list.map(x => String(x).toUpperCase()).includes(String(sym).toUpperCase());
+    } catch (e) { return false; }
+  };
+
+  // ======================================================================================================
+  // 7. Live pro context: futures OI build-up, daily snapshot history (PCR / ATM IV / max pain / futures OI) in LDB doc 'fno_hist',
+  //    IV percentile/rank and PCR trend from that history. History grows from today (chain snapshots, post-close job) and can be
+  //    back-filled from the NSE F&O bhavcopy (OC.bhavSync).
+  // ======================================================================================================
+  OC.futures = async function (und) {
+    if (OC.BSE.includes(und)) return null;
+    return cached('F|' + und, 60e3, async () => OC.parseQuoteDerivative(await nseJSON(`/api/quote-derivative?symbol=${nseSym(und)}`)));
+  };
+  let histMem = null, histAt = 0, histBusy = Promise.resolve();
+  OC.hist = async function () { const L = ldb(); if (!L) return null; if (histMem && Date.now() - histAt < 60e3) return histMem; try { histMem = (await L.getDoc('fno_hist')) || { v: 1, und: {} }; histAt = Date.now(); } catch (e) { histMem = histMem || { v: 1, und: {} }; } return histMem; };
+  const lastSnap = {};
+  // record today's snapshot for the NEAREST expiry chain (throttled to one write per 5 min per underlying; model chains never)
+  OC.record = function (ch, fut, force) {
+    const L = ldb(), p = istParts(); if (!L || !ch || ch.src === 'Model' || !ch.expiries) return Promise.resolve(false);
+    if (ch.exp !== ch.expiries.find(e => e > p.day)) return Promise.resolve(false); // nearest expiry NOT expiring today (0-DTE IV is not comparable day to day; same rule as the bhavcopy rows)
+    if (!OC.isTradingDay(p.day) || p.mins < 555) return Promise.resolve(false); // pre-open / holiday: the chain still shows the last session
+    if (!force && Date.now() - (lastSnap[ch.und] || 0) < 300e3) return Promise.resolve(false); lastSnap[ch.und] = Date.now();
+    histBusy = histBusy.then(async () => { const doc = await OC.hist(); OC.histPut(doc, ch.und, p.day, OC.snapOf(ch, fut)); histMem = doc; histAt = Date.now(); await L.putDoc('fno_hist', doc); return true; }).catch(() => false);
+    return histBusy;
+  };
+  // context for the chain header / call card: {ivs, pcr, fut, walls, build, em, histDays}
+  OC.proCtx = async function (und, ch) {
+    const doc = await OC.hist(), today = istParts().day, h = doc ? OC.histSeries(doc, und, today) : null;
+    let fut = null; try { fut = await OC.futures(und); } catch (e) {}
+    let ivHist = h ? h.atmIV.filter(v => v > 0) : [];
+    const an = ch && ch.an || {}, ivs = OC.ivStats(ivHist, an.atmIV);
+    if (ch && ch.an) OC.record(ch, fut);
+    return { ivs, pcr: OC.pcrStats(h ? h.pcr : [], an.pcr), fut, walls: ch ? OC.walls(ch) : null, build: ch ? OC.buildupSummary(ch) : null, em: ch ? OC.expMove(ch) : null, histDays: h ? h.day.length : 0, calWarn: ch ? OC.calWarn(ch.exp) : null };
+  };
+
+  // ---- scheduled jobs (registered with the Local scheduler of www/local.js when it is present)
+  OC.SNAP_UND = ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'SENSEX'];
+  // post-close: one snapshot per index (chain + futures) so the IV / PCR history grows every trading day without opening the app
+  OC.snapJob = async function (ctl = {}) {
+    let ok = 0; const L = OC.SNAP_UND;
+    for (let i = 0; i < L.length; i++) {
+      if (ctl.shouldStop && ctl.shouldStop()) break; ctl.progress && ctl.progress(i / L.length, 'F&O snapshot ' + L[i]);
+      try { let ch = await OC.get(L[i], null, { noOverlay: true }); const nx = ch.expiries.find(e => e > istParts().day); if (nx && nx !== ch.exp) ch = await OC.get(L[i], nx, { noOverlay: true }); let fut = null; try { fut = await OC.futures(L[i]); } catch (e) {} if (await OC.record(ch, fut, true)) ok++; } catch (e) { ctl.log && ctl.log('snapshot ' + L[i] + ': ' + e.message); }
+      await new Promise(r => setTimeout(r, 1200)); // NSE: < 1 request / s
+    }
+    return { ok, of: L.length };
+  };
+  // NSE F&O bhavcopy back-fill / daily top-up: downloads the UDiFF zip per missing trading day (newest first), keeps one reduced row per
+  // index (+ F&O stocks when opts.stocks) in 'fno_hist'. Native HTTP only (CORS); ~1 request / 1.5 s; resumable (skips stored days).
+  OC.bhavSync = async function (ctl = {}, opts = {}) {
+    const N = nativeHttp(), L = ldb(); if (!N || !L) return { ok: 0, why: 'needs the Android app (native HTTP) and LDB' };
+    const cn = typeof navigator !== 'undefined' && navigator.connection; if (!opts.cellular && cn && (cn.type === 'cellular' || cn.saveData)) return { ok: 0, why: 'waiting for Wi-Fi (bhavcopy files are several MB each)' };
+    const days = opts.days || 260, only = opts.stocks ? null : ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY', 'NIFTYNXT50'];
+    const doc = await OC.hist(), have = d => only ? only.every(u => doc.und[u] && doc.und[u][d] && doc.und[u][d].src === 'bhav') : doc.und.NIFTY && doc.und.NIFTY[d] && doc.und.NIFTY[d].src === 'bhav';
+    const p = istParts(); let d = p.mins >= 1140 ? p.day : addDay(p.day, -1), k = 0, got = 0, miss = 0; // files appear ~19:00 IST
+    const want = []; for (let q = 0; want.length < days && q < days * 2; q++, d = addDay(d, -1)) if (OC.isTradingDay(d) && !have(d)) want.push(d);
+    for (const day of want) {
+      if (ctl.shouldStop && ctl.shouldStop()) break; ctl.progress && ctl.progress(k++ / want.length, 'F&O bhavcopy ' + day);
+      try {
+        const r = await N.request({ url: OC.bhavUrl(day), method: 'GET', responseType: 'arraybuffer', headers: { 'User-Agent': UA, Referer: NSE + '/' }, connectTimeout: 15000, readTimeout: 60000 });
+        if (r.status === 404) { miss++; continue; } if (r.status !== 200) throw new Error('HTTP ' + r.status);
+        const bin = typeof r.data === 'string' ? Uint8Array.from(atob(r.data), c => c.charCodeAt(0)) : new Uint8Array(r.data);
+        const rec = OC.parseFoBhav(new TextDecoder().decode(await OC.unzipFirst(bin)), only);
+        if (rec) { for (const u in rec.und) OC.histPut(doc, u, rec.day, rec.und[u]); got++; if (got % 10 === 0) await L.putDoc('fno_hist', doc); }
+      } catch (e) { ctl.log && ctl.log('bhavcopy ' + day + ': ' + e.message); if (/HTTP 403|HTTP 429/.test(e.message)) break; }
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    await L.putDoc('fno_hist', doc); histMem = doc; histAt = Date.now();
+    return { ok: got, missing: miss, of: want.length };
+  };
+  // weekly: the F&O walk-forward research in a Web Worker (www/fno-worker.js). ctl = Local job controller {progress, log, shouldStop}.
+  // Makes sure the history is stored first (Local.ensureHistory, ~7 years: the research needs ≥ 262 warm-up + ~1260 test sessions).
+  OC.RESEARCH_SYMS = ['^NSEI', '^NSEBANK', '^BSESN', '^INDIAVIX', '^GSPC', 'INR=X', 'BZ=F'];
+  OC.RESEARCH_BUDGET_MS = 15 * 60e3;
+  OC.runOnPhone = async function (ctl = {}, opts = {}) {
+    if (typeof Worker === 'undefined') throw new Error('Web Workers not available');
+    const prog = (f, t) => { try { ctl.progress && ctl.progress(f, t); } catch (e) {} }, logf = t => { try { ctl.log && ctl.log(t); } catch (e) {} };
+    if (root.Local && Local.ensureHistory) {
+      let names = []; try { const L = ldb(), u = L && await L.getDoc('universe'), f = u && u.fno; names = Array.isArray(f) ? f.map(x => typeof x === 'string' ? x : x && x.sym).filter(Boolean) : f ? Object.keys(f) : []; } catch (e) {}
+      const syms = OC.RESEARCH_SYMS.concat(names.filter(s => !/[^A-Z0-9&-]/.test(s)).slice(0, opts.quick ? 60 : 260).map(s => s + '.NS'));
+      prog(0, 'F&O research: syncing history'); await Local.ensureHistory(syms, { years: 7, tf: '1d', onProgress: (f, t) => prog(f * 0.2, t || 'syncing history') });
+      if (ctl.shouldStop && ctl.shouldStop()) return { stopped: true };
+    }
+    return new Promise((resolve, reject) => {
+      const w = new Worker('fno-worker.js'), t0 = Date.now();
+      const end = (fn, v) => { clearInterval(iv); try { w.terminate(); } catch (e) {} fn(v); };
+      const iv = setInterval(() => { if ((ctl.shouldStop && ctl.shouldStop()) || Date.now() - t0 > (opts.budgetMs || OC.RESEARCH_BUDGET_MS)) end(resolve, { stopped: true, why: 'stopped or over the time budget; resumes from the checkpoint next time' }); }, 1000);
+      w.onmessage = async e => {
+        const m = e.data || {};
+        if (m.type === 'progress') prog(0.2 + 0.8 * m.f, m.text); else if (m.type === 'log') logf(m.text);
+        else if (m.type === 'paused') end(resolve, { stopped: true, done: m.done, of: m.of });
+        else if (m.type === 'error') end(reject, new Error(m.message));
+        else if (m.type === 'done') { await OC.loadParams().catch(() => {}); end(resolve, { ok: true, summary: m.summary, ms: m.ms, generatedAt: m.generatedAt }); }
+      };
+      w.onerror = e => end(reject, new Error(e.message || 'F&O worker failed'));
+      w.postMessage({ cmd: 'run', opts: { quick: !!opts.quick, limit: opts.limit, indices: opts.indices } });
+    });
+  };
+  OC.researchReport = async () => { const L = ldb(); return L ? L.getDoc('fno_report') : null; };
+  OC.registerJobs = function () {
+    if (!root.Local || typeof Local.register !== 'function' || OC._jobs) return !!OC._jobs; OC._jobs = true;
+    Local.register('fno-research', { when: 'weekly', run: ctl => OC.runOnPhone(ctl) });
+    Local.register('fno-snapshot', { when: 'postclose', run: ctl => OC.snapJob(ctl) });
+    Local.register('fno-bhav', { when: 'nightly', run: ctl => OC.bhavSync(ctl, { days: 260 }) });
+    return true;
+  };
+  if (!OC.registerJobs() && typeof addEventListener === 'function') addEventListener('load', () => OC.registerJobs());
   OC.paramsReady = OC.loadParams();
 
   root.OC = OC;

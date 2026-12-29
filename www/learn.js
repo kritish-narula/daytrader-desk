@@ -4,10 +4,9 @@
    3. Score bands are re-calibrated with these live outcomes (Beta-Binomial on top of the CI-trained model).
    4. Factor weights are re-tuned (older 70% of results to train, newest 30% to check). A change is kept only if it predicts the
       newest results better, and is rolled back automatically if later results get worse. Each round starts from the last kept one.
-   The weekly CI model (tools/learn.js, 80 stocks × 5 years) is fetched from GitHub so the base model improves without reinstalling. */
+   The model retrained ON THIS PHONE (research job → LDB doc 'model') replaces the bundled www/model.json when its version is newer. */
 const Learn = (() => {
   const E = Engine, KEY = 'learn', MAX = 2500, HZS = ['swing', 'short', 'medium'], DAY_CAP = 300;
-  const REMOTE = 'https://raw.githubusercontent.com/kritish-narula/daytrader-desk/main/www/model.json';
   const blank = () => ({ on: true, keys: [], preds: [], adj: {}, prev: null, adoptedAt: 0, rounds: [], lastLearn: 0, lastTick: 0, daily: {} });
   let st = Object.assign(blank(), store.get(KEY, {}));
   let src = 'none';
@@ -23,21 +22,20 @@ const Learn = (() => {
   async function init() {
     let m = null;
     try { m = await (await fetch('model.json', { cache: 'no-store' })).json(); src = 'bundled'; } catch (e) {}
-    const saved = store.get('modelRemote', null); if (saved && (!m || saved.v > m.v)) { m = saved; src = 'downloaded'; }
-    if (m) E.setModel(m);
+    const saved = store.get('modelRemote', null); if (saved && (!m || saved.v > m.v)) { m = saved; src = 'downloaded'; } // older app versions downloaded it from GitHub
+    // the phone's own retrained model (LDB doc 'model', written by the research job) — adopted when newer and accepted by the engine
+    try { const lm = window.LDB ? await Promise.race([LDB.getDoc('model'), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (lm && lm.v && (!m || lm.v > m.v)) { m = lm; src = 'trained on this phone'; } } catch (e) {}
+    if (m && !E.setModel(m) && src !== 'bundled') { src = 'bundled'; try { const b = await (await fetch('model.json', { cache: 'no-store' })).json(); E.setModel(b); m = b; } catch (e) {} }
+    Learn.modelRaw = m; // exact model object (workers: self.Engine.setModel(Learn.modelRaw))
     apply();
-    // paper-trading league → setup win rates measured going forward (blend into setup stats, weighted by sample size)
-    (async () => { try { const pj = await (await fetch('https://raw.githubusercontent.com/kritish-narula/daytrader-desk/main/data/paper.json?d=' + new Date().toISOString().slice(0, 10))).json();
+    // paper-trading league (run on this phone) → setup win rates measured going forward (blend into setup stats, weighted by sample size)
+    (async () => { try { const pj = window.LDB ? await LDB.getDoc('paper') : null; if (!pj) return;
       for (const [n, a] of Object.entries((pj.leaders && pj.leaders.setups) || {})) { if (!Array.isArray(a) || a[0] < 30) continue; const b = E.SETUP_STATS[n];
         if (!b) { E.SETUP_STATS[n] = a; continue; } const w = a[0] / (a[0] + b[0]); E.SETUP_STATS[n] = [b[0] + a[0], Math.round(b[1] * (1 - w) + a[1] * w), +(b[2] * (1 - w) + a[2] * w).toFixed(2), a[3] && b[3] ? 1 : a[0] >= 60 ? a[3] : b[3]]; }
     } catch (e) {} })();
-    // weekly retrained model from GitHub; only adopted if it is newer and passes the engine's checks
-    const last = store.get('modelChecked', 0);
-    if (Date.now() - last > 12 * 3600e3) (async () => { // in the background — never delays startup
-      try { const r = await fetch(REMOTE + '?d=' + new Date().toISOString().slice(0, 10)); const rm = await r.json(); store.set('modelChecked', Date.now());
-        if (rm && rm.v > (E.MODEL.v || 0) && E.setModel(rm)) { store.set('modelRemote', rm); src = 'downloaded'; apply(); } } catch (e) {}
-    })();
   }
+  // a newer model written by the phone's research job: adopt it without a restart
+  async function reloadModel() { try { const lm = await LDB.getDoc('model'); if (lm && lm.v > (E.MODEL.v || 0) && E.setModel(lm)) { Learn.modelRaw = lm; src = 'trained on this phone'; apply(); return true; } } catch (e) {} return false; }
   // Phone-side weight nudges are tracked (shown on the AI screen) but NOT applied to scores: the auto scan on GitHub cannot see
   // them, so applying them made the list (GitHub-scored) and the stock page (phone-scored) disagree. Weights are learned in CI.
   function apply() { E.LOCAL.w = {}; E.LOCAL.calib = st.on ? bands() : {}; }
@@ -132,7 +130,7 @@ const Learn = (() => {
     return { on: st.on, model: E.MODEL, src, total: st.preds.length, pending: pend, resolved: done.length, by, rounds: st.rounds, tuned, local: Object.keys(st.adj).length };
   }
   return {
-    init, log, resolve, tick, report, maybeLearn,
+    init, log, resolve, tick, report, maybeLearn, reloadModel,
     setOn(v) { st.on = !!v; save(); apply(); },
     reset() { const on = st.on; st = blank(); st.on = on; save(); apply(); },
   };

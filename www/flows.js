@@ -1,15 +1,15 @@
-/* Money-flow data layer. CI (tools/flows.js) writes data/flows.json + data/news_sectors.json; the app reads them from raw.githubusercontent.com.
+/* Money-flow data layer. The phone computes flows + sector news itself (www/localscan.js → www/flowscore.js) and keeps them in its
+   database (LDB docs 'flows', 'news_sectors'); this module reads them (last good copy also cached in store). No GitHub at runtime.
    Flow definition (same as CI): flow = close x volume x sign(close - previous close), in Rs crore. A market-activity PROXY, not FII/DII data. */
 'use strict';
 (function () {
-  const BASE = 'https://raw.githubusercontent.com/kritish-narula/daytrader-desk/main/data/';
   const D = { flows: null, news: null, err: '' };
   async function one(name, key) {
-    try { const r = await fetch(BASE + name + '.json?t=' + Math.floor(Date.now() / 6e5)); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); store.set(key, j); return j; }
+    try { const j = window.LDB ? await LDB.getDoc(name) : null; if (!j) throw new Error('not computed yet — runs after each scan on this phone'); store.set(key, j); return j; }
     catch (e) { D.err = e.message; return store.get(key, null); }
   }
   async function load(force) {
-    if (!force && D.flows && Date.now() - (D.at || 0) < 5 * 6e4) return D;
+    if (!force && D.flows && Date.now() - (D.at || 0) < 60e3) return D;
     const [f, n] = await Promise.all([one('flows', 'flows_data'), one('news_sectors', 'flows_news')]);
     D.flows = f; D.news = n; D.at = Date.now(); return D;
   }

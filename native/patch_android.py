@@ -3,19 +3,33 @@ import pathlib, re, shutil, os
 A = pathlib.Path('android/app')
 pkg = A / 'src/main/java/com/boomai/daytraderdesk'
 pkg.mkdir(parents=True, exist_ok=True)
-for f in ('MainActivity.java', 'ScanService.java', 'ScanKeeperPlugin.java'):
+for f in ('MainActivity.java', 'ScanService.java', 'ScanKeeperPlugin.java', 'LocalAlarms.java', 'LocalAlarmReceiver.java', 'BgRunner.java'):
     shutil.copy(pathlib.Path('native') / f, pkg / f)
 m = A / 'src/main/AndroidManifest.xml'; x = m.read_text()
-perms = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_DATA_SYNC', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK']
+perms = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_DATA_SYNC', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK',
+         'android.permission.RECEIVE_BOOT_COMPLETED', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'android.permission.USE_EXACT_ALARM', 'android.permission.ACCESS_NETWORK_STATE']
 for p in perms:
     if p not in x:
         x = x.replace('</manifest>', f'    <uses-permission android:name="{p}" />\n</manifest>')
+# exact alarms (Local mode): USE_EXACT_ALARM is granted at install on Android 13+ (sideloaded app); SCHEDULE_EXACT_ALARM covers Android 12
+if 'SCHEDULE_EXACT_ALARM' not in x:
+    x = x.replace('</manifest>', '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n</manifest>')
 x = x.replace('android:allowBackup="true"', 'android:allowBackup="false" android:fullBackupContent="false"')
 if 'android:allowBackup' not in x:
     x = x.replace('<application', '<application android:allowBackup="false"', 1)
 if 'ScanService' not in x:
     x = x.replace('</application>', '        <service android:name=".ScanService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="dataSync" />\n    </application>')
+if 'LocalAlarmReceiver' not in x:
+    x = x.replace('</application>', '''        <receiver android:name=".LocalAlarmReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+    </application>''')
 m.write_text(x)
+assert 'LocalAlarmReceiver' in x and 'USE_EXACT_ALARM' in x and 'ScanService' in x, 'manifest patch failed'
 # release signing from env (GitHub secrets); falls back to debug build when absent
 g = A / 'build.gradle'; s = g.read_text()
 if os.environ.get('KS_FILE') and 'signingConfigs' not in s:

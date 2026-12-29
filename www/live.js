@@ -115,6 +115,7 @@ const Live = (() => {
     if (hd && !document.querySelector('#liveStamp') && marketOpen(mkt)) hd.insertAdjacentHTML('afterend', '<span class="livepill" id="liveStamp">Live</span>');
     if (S.tab !== 'scan' || S.scanning || !staleScan(mkt)) return;
     const n = uniSyms().length, ago = Math.round((Date.now() - S.scan[mkt].at) / 60e3);
+    if (mkt === 'IN' && window.Local && Local.enabled() && !Local.running()) Local.catchUp('stale list'); // Local mode: the due slot (pre-market / session / after close) refreshes everything
     if (n <= 800) { toast(`Scan was ${ago >= 120 ? Math.round(ago / 60) + ' h' : ago + ' min'} old — re-analysing with the latest data…`); runScan(); }
     else if (!document.querySelector('#staleBar')) { const sl = document.querySelector('#sl'); if (sl) { sl.insertAdjacentHTML('afterbegin', `<div class="warn" id="staleBar">⏱ This scan is ${ago >= 120 ? Math.round(ago / 60) + ' hours' : ago + ' minutes'} old. <button class="btn sm" id="staleGo">Re-scan now</button></div>`); document.querySelector('#staleGo').onclick = () => runScan(); } }
   }
